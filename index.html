@@ -18,9 +18,9 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #dfd2be;
-      transition: background-color 0.45s ease;
+      background: #dfd1bc;
       touch-action: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     #stage {
@@ -35,6 +35,34 @@
 
     #stage.petting {
       cursor: grabbing;
+    }
+
+    #touch-glow {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(
+        circle,
+        rgba(255, 244, 222, 0.34) 0%,
+        rgba(255, 225, 178, 0.16) 44%,
+        rgba(255, 214, 158, 0.04) 68%,
+        rgba(255, 214, 158, 0) 100%
+      );
+      transform: translate(-50%, -50%) scale(0.8);
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      mix-blend-mode: screen;
+      z-index: 6;
+      will-change: left, top, opacity, transform;
+    }
+
+    #touch-glow.active {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
     }
 
     #mute-btn {
@@ -77,79 +105,57 @@
       stroke-linejoin: round;
     }
 
-    #swatches {
+    #file-notice {
       position: fixed;
-      bottom: max(22px, env(safe-area-inset-bottom, 22px));
       left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      align-items: center;
-      gap: 13px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(252, 246, 237, 0.56);
+      top: 50%;
+      transform: translate(-50%, -50%);
+      max-width: min(90vw, 560px);
+      padding: 14px 20px;
+      border-radius: 14px;
+      background: rgba(252, 247, 239, 0.90);
+      border: 1px solid rgba(102, 78, 54, 0.18);
+      box-shadow: 0 12px 32px rgba(72, 50, 28, 0.14);
+      color: #4f3a27;
+      font-size: 14px;
+      line-height: 1.5;
+      text-align: center;
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 251, 245, 0.55);
-      box-shadow: 0 8px 24px rgba(76, 54, 32, 0.12);
-      z-index: 10;
+      display: none;
+      z-index: 20;
     }
 
-    .swatch {
-      position: relative;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: none;
-      padding: 0;
-      cursor: pointer;
-      background-size: cover;
-      background-position: center;
-      box-shadow: 0 3px 10px rgba(68, 48, 28, 0.24), inset 0 1px 2px rgba(255, 255, 255, 0.32);
-      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
-      outline: none;
+    #file-notice code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(124, 92, 58, 0.12);
     }
 
-    .swatch::after {
-      content: "";
-      position: absolute;
-      inset: -4.5px;
-      border-radius: 50%;
-      border: 2.2px solid rgba(255, 252, 246, 0.94);
-      box-shadow: 0 2px 8px rgba(74, 52, 30, 0.24);
-      opacity: 0;
-      transform: scale(0.86);
-      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    #debug-hud {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top, 18px));
+      left: max(18px, env(safe-area-inset-left, 18px));
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(32, 24, 18, 0.68);
+      color: #f6ede0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      letter-spacing: 0.01em;
       pointer-events: none;
-    }
-
-    .swatch:hover {
-      transform: scale(1.09);
-    }
-
-    .swatch.active {
-      transform: scale(1.15);
-    }
-
-    .swatch.active::after {
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    @media (max-width: 600px) {
-      #swatches {
-        gap: 11px;
-        padding: 7px 12px;
-      }
-      .swatch {
-        width: 36px;
-        height: 36px;
-      }
+      display: none;
+      z-index: 15;
+      white-space: pre;
     }
   </style>
 </head>
 <body>
   <canvas id="stage"></canvas>
+  <div id="touch-glow" aria-hidden="true"></div>
 
   <button id="mute-btn" type="button" aria-label="Sound">
     <svg id="icon-sound-on" viewBox="0 0 24 24">
@@ -164,328 +170,50 @@
     </svg>
   </button>
 
-  <div id="swatches" role="radiogroup" aria-label="Breeds"></div>
+  <div id="file-notice" role="status">
+    请通过本地静态服务运行预览（如 <code>npx serve .</code> 或 <code>python3 -m http.server</code>），直接以 <code>file://</code> 打开会导致贴图跨域加载失败。
+  </div>
+
+  <div id="debug-hud" aria-hidden="true"></div>
 
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
     // =========================================================================
-    // 1. SIZE PRESETS & 5 NATURAL PUPPY BREEDS
+    // 1. ASSET PATH & ANATOMICAL UV CONSTANTS (4:3 ALIGNED, WEBGL UV BOTTOM-LEFT)
     // =========================================================================
-    const SIZE_PRESETS = {
-      large:  { scale: 1.08, bodyStretch: 1.04, legShort: 1.00, pitch: 0.86 },
-      medium: { scale: 0.98, bodyStretch: 0.98, legShort: 0.96, pitch: 1.00 },
-      small:  { scale: 0.92, bodyStretch: 1.12, legShort: 0.78, pitch: 1.22 }
+    const ASSET_BASE = './assets/golden/';
+
+    const PLANE_W = 4.0;
+    const PLANE_H = 3.0;
+    const ASPECT_43 = PLANE_W / PLANE_H;
+    const DEPTH_SCALE = 0.38;
+    const MAX_PRESS_SLOTS = 6;
+    const HIT_CACHE_W = 320;
+    const HIT_CACHE_H = 240;
+    const ALPHA_HIT_THRESHOLD = 20;
+
+    const LANDMARKS = {
+      tailPivot: new THREE.Vector2(0.74, 0.66),
+      tailTip:   new THREE.Vector2(0.96, 0.57),
+      headCenter: new THREE.Vector2(0.39, 0.66),
+      headRadius: new THREE.Vector2(0.165, 0.185),
+      torsoCenter: new THREE.Vector2(0.56, 0.63),
+      mouthCenter: new THREE.Vector2(0.37, 0.52),
+      mouthRadius: 0.06,
+      buttMinU: 0.56,
+      tailMinU: 0.72,
+      groundV: 0.14
     };
 
-    const BREEDS = [
-      {
-        id: 'golden',
-        patternId: 0,
-        size: 'large',
-        bgHex: '#dfd1bc',
-        rugTint: '#ebe0ce',
-        colBase: '#d8ab69',
-        colLight: '#f0d8af',
-        colDark: '#ae793c',
-        colRim: '#ffe6bb',
-        earDrop: 1.00,
-        earSoft: true,
-        tailMode: 'plume'
-      },
-      {
-        id: 'dalmatian',
-        patternId: 1,
-        size: 'large',
-        bgHex: '#ded7cd',
-        rugTint: '#eae2d6',
-        colBase: '#efeae2',
-        colLight: '#faf7f2',
-        colDark: '#262324',
-        colRim: '#fff9ef',
-        earDrop: 0.94,
-        earSoft: true,
-        tailMode: 'sleek'
-      },
-      {
-        id: 'beagle',
-        patternId: 2,
-        size: 'medium',
-        bgHex: '#ddd0bd',
-        rugTint: '#e9dcc8',
-        colBase: '#c58347',
-        colLight: '#f3ece1',
-        colDark: '#2a221d',
-        colRim: '#fae2c0',
-        earDrop: 1.22,
-        earSoft: true,
-        tailMode: 'sleek'
-      },
-      {
-        id: 'corgi',
-        patternId: 3,
-        size: 'small',
-        bgHex: '#e3d2bc',
-        rugTint: '#ede0cb',
-        colBase: '#d88841',
-        colLight: '#f6ede0',
-        colDark: '#a6571f',
-        colRim: '#ffe4be',
-        earDrop: 0.96,
-        earSoft: false,
-        tailMode: 'nub'
-      },
-      {
-        id: 'shiba',
-        patternId: 4,
-        size: 'medium',
-        bgHex: '#e0d2bf',
-        rugTint: '#ebdfcc',
-        colBase: '#ca7c3f',
-        colLight: '#f5e7d2',
-        colDark: '#9a4f1f',
-        colRim: '#fde1b9',
-        earDrop: 0.80,
-        earSoft: false,
-        tailMode: 'curled'
-      }
-    ];
-
     // =========================================================================
-    // 2. SEEDED RNG & PROCEDURAL WOVEN BOUCLÉ CARPET + SWATCHES
-    // =========================================================================
-    function seededRandom(seed) {
-      let s = seed % 2147483647;
-      if (s <= 0) s += 2147483646;
-      return () => {
-        s = (s * 16807) % 2147483647;
-        return (s - 1) / 2147483646;
-      };
-    }
-
-    function createWovenRugTextures() {
-      const size = 1024;
-      const colorCanvas = document.createElement('canvas');
-      colorCanvas.width = size;
-      colorCanvas.height = size;
-      const ctx = colorCanvas.getContext('2d');
-
-      const bumpCanvas = document.createElement('canvas');
-      bumpCanvas.width = size;
-      bumpCanvas.height = size;
-      const bctx = bumpCanvas.getContext('2d');
-
-      const rng = seededRandom(8842);
-
-      // Warm oatmeal wool carpet base
-      ctx.fillStyle = '#d8c8b0';
-      ctx.fillRect(0, 0, size, size);
-      bctx.fillStyle = '#707070';
-      bctx.fillRect(0, 0, size, size);
-
-      // Chunky woven bouclé / knit carpet knots (alternating herringbone-like woven tufts)
-      const cellW = 14;
-      const cellH = 9;
-      for (let row = 0; row < size / cellH; row++) {
-        const y = row * cellH;
-        const rowShift = (row % 2) * (cellW * 0.5);
-        for (let col = -1; col < size / cellW + 1; col++) {
-          const x = col * cellW + rowShift;
-          const tone = (rng() - 0.5) * 26;
-          const r = Math.min(248, Math.max(170, 214 + tone));
-          const g = Math.min(238, Math.max(152, 198 + tone * 0.92));
-          const b = Math.min(220, Math.max(130, 174 + tone * 0.85));
-
-          // Soft dark recess between yarn loops
-          ctx.fillStyle = `rgba(116, 94, 70, ${0.18 + rng() * 0.14})`;
-          ctx.beginPath();
-          ctx.ellipse(x + cellW * 0.5, y + cellH * 0.55, cellW * 0.46, cellH * 0.44, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Plump wool yarn loop
-          ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
-          ctx.beginPath();
-          ctx.ellipse(x + cellW * 0.48, y + cellH * 0.46, cellW * 0.42, cellH * 0.36, (rng() - 0.5) * 0.18, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Subtle top yarn highlight
-          ctx.fillStyle = `rgba(255, 250, 240, ${0.14 + rng() * 0.16})`;
-          ctx.beginPath();
-          ctx.ellipse(x + cellW * 0.44, y + cellH * 0.36, cellW * 0.24, cellH * 0.16, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Matching tactile bump loop
-          const bv = Math.floor(145 + rng() * 75);
-          bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-          bctx.beginPath();
-          bctx.ellipse(x + cellW * 0.48, y + cellH * 0.46, cellW * 0.40, cellH * 0.34, 0, 0, Math.PI * 2);
-          bctx.fill();
-        }
-      }
-
-      // Fine soft felt fuzz fibers across the weave
-      for (let i = 0; i < 12000; i++) {
-        const x = rng() * size;
-        const y = rng() * size;
-        const len = 3 + rng() * 7;
-        const ang = rng() * Math.PI * 2;
-        ctx.strokeStyle = rng() > 0.5 ? 'rgba(255,248,236,0.14)' : 'rgba(122,96,68,0.12)';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-        ctx.stroke();
-      }
-
-      const map = new THREE.CanvasTexture(colorCanvas);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.wrapS = THREE.RepeatWrapping;
-      map.wrapT = THREE.RepeatWrapping;
-      map.repeat.set(3.2, 3.2);
-      map.anisotropy = 8;
-
-      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-      bumpMap.wrapS = THREE.RepeatWrapping;
-      bumpMap.wrapT = THREE.RepeatWrapping;
-      bumpMap.repeat.set(3.2, 3.2);
-      bumpMap.anisotropy = 8;
-
-      return { map, bumpMap };
-    }
-
-    function createSunbeamOverlayTexture() {
-      const size = 1024;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-
-      ctx.clearRect(0, 0, size, size);
-
-      // Warm sunlit diagonal window shafts
-      ctx.save();
-      ctx.translate(size * 0.5, size * 0.5);
-      ctx.rotate(-0.52);
-      const shafts = [-340, -140, 80, 300];
-      for (const sx of shafts) {
-        const g = ctx.createLinearGradient(sx - 95, 0, sx + 95, 0);
-        g.addColorStop(0, 'rgba(255, 248, 232, 0)');
-        g.addColorStop(0.5, 'rgba(255, 248, 232, 0.24)');
-        g.addColorStop(1, 'rgba(255, 248, 232, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(sx - 95, -size, 190, size * 2);
-      }
-      ctx.restore();
-
-      // Soft cozy edge vignette around the carpet perimeter
-      const vig = ctx.createRadialGradient(size * 0.5, size * 0.5, size * 0.22, size * 0.5, size * 0.5, size * 0.62);
-      vig.addColorStop(0, 'rgba(255, 248, 234, 0.04)');
-      vig.addColorStop(0.72, 'rgba(130, 98, 66, 0.05)');
-      vig.addColorStop(1, 'rgba(84, 58, 34, 0.34)');
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, size, size);
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function createSoftContactShadowTexture() {
-      const size = 256;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      const g = ctx.createRadialGradient(size * 0.5, size * 0.5, 10, size * 0.5, size * 0.5, size * 0.5);
-      g.addColorStop(0, 'rgba(62, 42, 22, 0.44)');
-      g.addColorStop(0.48, 'rgba(62, 42, 22, 0.22)');
-      g.addColorStop(0.82, 'rgba(62, 42, 22, 0.06)');
-      g.addColorStop(1, 'rgba(62, 42, 22, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, size, size);
-      return new THREE.CanvasTexture(canvas);
-    }
-
-    function createSwatchDataURL(breed) {
-      const size = 96;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      const rng = seededRandom(breed.id.charCodeAt(0) * 113 + 7);
-
-      const grad = ctx.createRadialGradient(size * 0.36, size * 0.34, 6, size * 0.5, size * 0.5, size * 0.65);
-      grad.addColorStop(0, breed.colLight);
-      grad.addColorStop(0.55, breed.colBase);
-      grad.addColorStop(1, breed.colDark);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, size, size);
-
-      if (breed.id === 'dalmatian') {
-        ctx.fillStyle = breed.colBase;
-        ctx.fillRect(0, 0, size, size);
-        const spots = [
-          [26, 26, 8], [64, 24, 9], [46, 52, 11], [22, 68, 7],
-          [74, 64, 9], [52, 82, 6], [14, 44, 5], [78, 38, 6]
-        ];
-        ctx.fillStyle = '#252224';
-        for (const [x, y, r] of spots) {
-          ctx.beginPath();
-          ctx.ellipse(x, y, r, r * 0.85, rng() * Math.PI, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else if (breed.id === 'beagle') {
-        ctx.fillStyle = '#2a221d';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(size * 0.62, 0);
-        ctx.lineTo(size * 0.24, size);
-        ctx.lineTo(0, size);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = breed.colLight;
-        ctx.beginPath();
-        ctx.moveTo(size, size * 0.44);
-        ctx.lineTo(size, size);
-        ctx.lineTo(size * 0.42, size);
-        ctx.closePath();
-        ctx.fill();
-      } else if (breed.id === 'corgi' || breed.id === 'shiba') {
-        ctx.fillStyle = breed.colLight;
-        ctx.beginPath();
-        ctx.moveTo(size * 0.36, size);
-        ctx.quadraticCurveTo(size * 0.54, size * 0.48, size, size * 0.34);
-        ctx.lineTo(size, size);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Soft plush micro-fur strokes on swatch
-      for (let i = 0; i < 600; i++) {
-        const x = rng() * size;
-        const y = rng() * size;
-        const len = 4 + rng() * 7;
-        const ang = -0.35 + rng() * 0.7;
-        ctx.strokeStyle = rng() > 0.5 ? 'rgba(255,250,242,0.24)' : 'rgba(84,54,26,0.16)';
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-        ctx.stroke();
-      }
-
-      return canvas.toDataURL('image/png');
-    }
-
-    // =========================================================================
-    // 3. WEB AUDIO API SYNTHESIZER (ZERO EXTERNAL AUDIO FILES)
+    // 2. WEB AUDIO API SYNTHESIZER (ZERO EXTERNAL AUDIO FILES, PITCH 0.86)
     // =========================================================================
     class SoundEngine {
       constructor() {
         this.ctx = null;
         this.muted = false;
-        this.pitchScale = 1.0;
+        this.pitchScale = 0.86;
         this.strokeGain = null;
         this.strokeFilter = null;
         this.noiseBuffer = null;
@@ -664,1428 +392,1225 @@
     }
 
     const sound = new SoundEngine();
+    sound.setPitchScale(0.86);
 
     // =========================================================================
-    // 4. SINGLE CONTINUOUS ORGANIC PUPPY SDF + SURFACE NETS POLYGONIZER
-    // =========================================================================
-    function smin(a, b, k) {
-      const h = Math.max(k - Math.abs(a - b), 0.0) / k;
-      return Math.min(a, b) - h * h * k * 0.25;
-    }
-
-    function smax(a, b, k) {
-      return -smin(-a, -b, k);
-    }
-
-    function sdEllipsoid(px, py, pz, cx, cy, cz, rx, ry, rz) {
-      const x = (px - cx) / rx;
-      const y = (py - cy) / ry;
-      const z = (pz - cz) / rz;
-      const k0 = Math.sqrt(x * x + y * y + z * z);
-      if (k0 < 1e-6) return -Math.min(rx, ry, rz);
-      const x2 = x / rx;
-      const y2 = y / ry;
-      const z2 = z / rz;
-      const k1 = Math.sqrt(x2 * x2 + y2 * y2 + z2 * z2);
-      return (k0 * (k0 - 1.0)) / k1;
-    }
-
-    function sdCapsule(px, py, pz, ax, ay, az, bx, by, bz, rA, rB) {
-      const pax = px - ax, pay = py - ay, paz = pz - az;
-      const bax = bx - ax, bay = by - ay, baz = bz - az;
-      const baDot = bax * bax + bay * bay + baz * baz;
-      let h = baDot > 1e-8 ? (pax * bax + pay * bay + paz * baz) / baDot : 0.0;
-      if (h < 0) h = 0;
-      else if (h > 1) h = 1;
-      const dx = pax - bax * h;
-      const dy = pay - bay * h;
-      const dz = paz - baz * h;
-      const r = rA + (rB - rA) * h;
-      return Math.sqrt(dx * dx + dy * dy + dz * dz) - r;
-    }
-
-    function createPuppySDF(breed) {
-      const preset = SIZE_PRESETS[breed.size];
-      const stretch = preset.bodyStretch;
-      const legK = preset.legShort;
-      const earDrop = breed.earDrop;
-      const tailMode = breed.tailMode;
-
-      // Key anatomical landmarks (shared with facial feature placement & skinning)
-      const headCx = -0.90 * stretch;
-      const headCy = 0.67;
-      const snoutEndX = headCx - 0.44;
-      const snoutEndY = headCy - 0.14;
-      const rumpX = 0.62 * stretch;
-
-      function evalSDF(x, y, z) {
-        const az = Math.abs(z);
-
-        // 1. CONTINUOUS TORSO (broad cozy shoulders -> natural waist -> plump haunches)
-        const dChest = sdEllipsoid(x, y, z, -0.24 * stretch, 0.35, 0.0, 0.56 * stretch, 0.34, 0.41);
-        const dMid   = sdEllipsoid(x, y, z,  0.14 * stretch, 0.35, 0.0, 0.48 * stretch, 0.33, 0.39);
-        const dRump  = sdEllipsoid(x, y, z,  0.54 * stretch, 0.36, 0.0, 0.48 * stretch, 0.35, 0.44);
-        let dBody = smin(dChest, dMid, 0.24);
-        dBody = smin(dBody, dRump, 0.24);
-
-        // 2. NATURAL NECK & CHEST RUFF (seamless bridge from torso to head)
-        const dNeck = sdCapsule(
-          x, y, z,
-          -0.46 * stretch, 0.37, 0.0,
-          headCx + 0.10, headCy - 0.08, 0.0,
-          0.32, 0.26
-        );
-        const dRuff = sdEllipsoid(x, y, z, -0.60 * stretch, 0.30, 0.0, 0.32, 0.26, 0.33);
-        let d = smin(dBody, dNeck, 0.22);
-        d = smin(d, dRuff, 0.20);
-
-        // 3. ORGANIC PUPPY HEAD (Golden/Labrador cranium + brow + full cheeks + broad soft snout)
-        const dCranium = sdEllipsoid(x, y, z, headCx, headCy + 0.02, 0.0, 0.37, 0.33, 0.34);
-        const dCheek   = sdEllipsoid(x, y, az, headCx - 0.08, headCy - 0.13, 0.16, 0.24, 0.19, 0.20);
-        const dBrow    = sdEllipsoid(x, y, az, headCx - 0.18, headCy + 0.08, 0.12, 0.18, 0.14, 0.15);
-
-        // Broad, gentle puppy muzzle bridging smoothly from brow stop to soft nose tip
-        const dMuzzleBridge = sdCapsule(
-          x, y, z,
-          headCx - 0.14, headCy - 0.05, 0.0,
-          snoutEndX + 0.06, snoutEndY + 0.02, 0.0,
-          0.20, 0.155
-        );
-        const dMuzzleSides = sdEllipsoid(
-          x, y, az,
-          snoutEndX + 0.12, snoutEndY - 0.02, 0.075,
-          0.20, 0.13, 0.125
-        );
-        const dChin = sdEllipsoid(
-          x, y, z,
-          snoutEndX + 0.16, snoutEndY - 0.11, 0.0,
-          0.16, 0.085, 0.12
-        );
-
-        let dHead = smin(dCranium, dCheek, 0.14);
-        dHead = smin(dHead, dBrow, 0.12);
-        dHead = smin(dHead, dMuzzleBridge, 0.13);
-        dHead = smin(dHead, dMuzzleSides, 0.10);
-        dHead = smin(dHead, dChin, 0.09);
-
-        // Smooth fluffy brow surface without sharp hollowed-out eye pit rims
-        // Blend head smoothly into neck
-        d = smin(d, dHead, 0.18);
-
-        // 4. ORGANIC SEAMLESS EARS (drooping gravity puppy ears for floppy breeds; soft plush rooted ears for Corgi/Shiba)
-        if (breed.earSoft) {
-          const earRootX = headCx + 0.04;
-          const earRootY = headCy + 0.16;
-          const earMidX  = headCx + 0.05;
-          const earMidY  = headCy - 0.03;
-          const earTipX  = headCx - 0.01;
-          const earTipY  = headCy - 0.29 * earDrop;
-
-          const dEarFold = sdCapsule(
-            x, y, az,
-            earRootX, earRootY, 0.23,
-            earMidX,  earMidY,  0.37,
-            0.115, 0.098
-          );
-          const earSpanX = (x - (earMidX - 0.01)) * 0.62 + (earMidX - 0.01);
-          const dEarFlap = sdCapsule(
-            earSpanX, y, az,
-            earMidX, earMidY, 0.37,
-            earTipX, earTipY, 0.38,
-            0.092, 0.076
-          );
-          const dEarLobe = sdEllipsoid(
-            x, y, az,
-            earTipX + 0.01, earTipY, 0.375,
-            0.145, 0.082, 0.065
-          );
-          let dEar = smin(dEarFold, dEarFlap, 0.08);
-          dEar = smin(dEar, dEarLobe, 0.07);
-          d = smin(d, dEar, 0.075);
-        } else {
-          // Soft organic plush triangular-rounded upright ears smoothly rooted into skull
-          const hEar = 0.32 * earDrop;
-          const spreadZ = breed.id === 'corgi' ? 0.35 : 0.27;
-          // Stretch slightly along Z/Y for broad Corgi/Shiba triangular ear silhouette
-          const earBase = sdCapsule(
-            x, y, az,
-            headCx + 0.06, headCy + 0.18, 0.20,
-            headCx + 0.08, headCy + 0.18 + hEar, spreadZ,
-            breed.id === 'corgi' ? 0.155 : 0.135,
-            0.048
-          );
-          const earFlange = sdCapsule(
-            x, y, az,
-            headCx + 0.04, headCy + 0.16, 0.24,
-            headCx + 0.08, headCy + 0.16 + hEar * 0.72, spreadZ * 0.96,
-            breed.id === 'corgi' ? 0.13 : 0.105,
-            0.055
-          );
-          const dEar = smin(earBase, earFlange, 0.07);
-          d = smin(d, dEar, 0.095);
-        }
-
-        // 5. NATURAL FRONT LEGS & SOFT PUPPY PAWS (stretching cozily forward on carpet)
-        const shX = -0.44 * stretch;
-        const elbowX = shX - 0.28 * legK;
-        const wristX = elbowX - 0.36 * legK;
-        const pawX   = wristX - 0.14 * legK;
-
-        const dUpperArm = sdCapsule(
-          x, y, az,
-          shX, 0.26, 0.28,
-          elbowX, 0.15, 0.27,
-          0.185, 0.14
-        );
-        const dForearm = sdCapsule(
-          x, y, az,
-          elbowX, 0.145, 0.27,
-          wristX, 0.105, 0.23,
-          0.135, 0.11
-        );
-        const dFrontPaw = sdEllipsoid(
-          x, y, az,
-          pawX, 0.09, 0.225,
-          0.165, 0.085, 0.13
-        );
-        let dFrontLeg = smin(dUpperArm, dForearm, 0.09);
-        dFrontLeg = smin(dFrontLeg, dFrontPaw, 0.07);
-        d = smin(d, dFrontLeg, 0.14);
-
-        // 6. NATURAL HIND THIGHS & TUCKED HIND PAWS (plump lying-down haunches)
-        const dThigh = sdCapsule(
-          x, y, az,
-          rumpX - 0.06, 0.29, 0.31,
-          rumpX - 0.24, 0.15, 0.40,
-          0.22, 0.155
-        );
-        const dHindPaw = sdEllipsoid(
-          x, y, az,
-          rumpX - 0.44, 0.09, 0.41,
-          0.165, 0.082, 0.12
-        );
-        let dHind = smin(dThigh, dHindPaw, 0.09);
-        d = smin(d, dHind, 0.15);
-
-        // 7. FLOWING SEAMLESS TAIL (continuous from sacrum to fluffy tip)
-        let dTail = 10.0;
-        const tBaseX = rumpX + 0.26;
-        if (tailMode === 'nub') {
-          dTail = sdCapsule(x, y, z, tBaseX, 0.34, 0.0, tBaseX + 0.26, 0.44, 0.02, 0.13, 0.095);
-        } else if (tailMode === 'curled') {
-          const t1 = sdCapsule(x, y, z, tBaseX, 0.32, 0.0, tBaseX + 0.28, 0.48, 0.04, 0.135, 0.115);
-          const t2 = sdCapsule(x, y, z, tBaseX + 0.28, 0.48, 0.04, tBaseX + 0.22, 0.72, 0.03, 0.115, 0.10);
-          const t3 = sdCapsule(x, y, z, tBaseX + 0.22, 0.72, 0.03, tBaseX - 0.02, 0.70, 0.01, 0.10, 0.082);
-          dTail = smin(smin(t1, t2, 0.09), t3, 0.09);
-        } else {
-          // Soft fluffy resting/curved puppy tail (Golden / Dalmatian / Beagle)
-          const rTip = tailMode === 'plume' ? 0.092 : 0.068;
-          const rMid = tailMode === 'plume' ? 0.125 : 0.095;
-          const t1 = sdCapsule(x, y, z, tBaseX, 0.28, 0.0, tBaseX + 0.32, 0.23, 0.08, 0.135, rMid);
-          const t2 = sdCapsule(x, y, z, tBaseX + 0.32, 0.23, 0.08, tBaseX + 0.62, 0.30, 0.16, rMid, rTip);
-          dTail = smin(t1, t2, 0.10);
-        }
-        d = smin(d, dTail, 0.13);
-
-        // 8. GENTLE GRAVITY FLATTENING AGAINST CARPET (belly & paws rest weightily on y=0)
-        d = smax(d, 0.015 - y, 0.07);
-
-        return d;
-      }
-
-      return {
-        evalSDF,
-        landmarks: {
-          headCx,
-          headCy,
-          snoutEndX,
-          snoutEndY,
-          rumpX,
-          neckPivotX: -0.62 * stretch,
-          neckPivotY: 0.48,
-          tailRootX: rumpX + 0.22,
-          tailRootY: 0.29,
-          earRootX: headCx + 0.04,
-          earRootY: headCy + 0.13,
-          stretch,
-          earDrop
-        }
-      };
-    }
-
-    // Naive Surface Nets + Taubin Smoothing + Analytical SDF Normals
-    function extractOrganicMesh(evalSDF, bounds, dims) {
-      const [minX, maxX, minY, maxY, minZ, maxZ] = bounds;
-      const [nx, ny, nz] = dims;
-      const dx = (maxX - minX) / (nx - 1);
-      const dy = (maxY - minY) / (ny - 1);
-      const dz = (maxZ - minZ) / (nz - 1);
-
-      const nxy = nx * ny;
-      const vals = new Float32Array(nx * ny * nz);
-
-      for (let iz = 0; iz < nz; iz++) {
-        const wz = minZ + iz * dz;
-        const zOff = iz * nxy;
-        for (let iy = 0; iy < ny; iy++) {
-          const wy = minY + iy * dy;
-          const yzOff = zOff + iy * nx;
-          for (let ix = 0; ix < nx; ix++) {
-            vals[yzOff + ix] = evalSDF(minX + ix * dx, wy, wz);
-          }
-        }
-      }
-
-      const cxCount = nx - 1;
-      const cyCount = ny - 1;
-      const czCount = nz - 1;
-      const cxy = cxCount * cyCount;
-      const cellToVert = new Int32Array(cxCount * cyCount * czCount);
-      cellToVert.fill(-1);
-
-      const verts = [];
-      const cornerOffsets = [
-        [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0],
-        [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]
-      ];
-      const cubeEdges = [
-        [0, 1], [2, 3], [4, 5], [6, 7],
-        [0, 2], [1, 3], [4, 6], [5, 7],
-        [0, 4], [1, 5], [2, 6], [3, 7]
-      ];
-      const cv = new Float32Array(8);
-
-      for (let iz = 0; iz < czCount; iz++) {
-        const zOff = iz * nxy;
-        const czOff = iz * cxy;
-        for (let iy = 0; iy < cyCount; iy++) {
-          const yzOff = zOff + iy * nx;
-          const cyzOff = czOff + iy * cxCount;
-          for (let ix = 0; ix < cxCount; ix++) {
-            const base = yzOff + ix;
-            let mask = 0;
-            cv[0] = vals[base];
-            cv[1] = vals[base + 1];
-            cv[2] = vals[base + nx];
-            cv[3] = vals[base + nx + 1];
-            cv[4] = vals[base + nxy];
-            cv[5] = vals[base + nxy + 1];
-            cv[6] = vals[base + nxy + nx];
-            cv[7] = vals[base + nxy + nx + 1];
-
-            for (let c = 0; c < 8; c++) {
-              if (cv[c] < 0) mask |= (1 << c);
-            }
-            if (mask === 0 || mask === 255) continue;
-
-            let sx = 0, sy = 0, sz = 0, count = 0;
-            for (let e = 0; e < 12; e++) {
-              const a = cubeEdges[e][0];
-              const b = cubeEdges[e][1];
-              const va = cv[a], vb = cv[b];
-              if ((va < 0) !== (vb < 0)) {
-                const t = va / (va - vb);
-                const ca = cornerOffsets[a];
-                const cb = cornerOffsets[b];
-                sx += ca[0] + (cb[0] - ca[0]) * t;
-                sy += ca[1] + (cb[1] - ca[1]) * t;
-                sz += ca[2] + (cb[2] - ca[2]) * t;
-                count++;
-              }
-            }
-            const inv = 1 / count;
-            const vIdx = verts.length / 3;
-            verts.push(
-              minX + (ix + sx * inv) * dx,
-              minY + (iy + sy * inv) * dy,
-              minZ + (iz + sz * inv) * dz
-            );
-            cellToVert[cyzOff + ix] = vIdx;
-          }
-        }
-      }
-
-      const indices = [];
-      function pushQuad(a, b, c, d, flip) {
-        if (a < 0 || b < 0 || c < 0 || d < 0) return;
-        if (!flip) {
-          indices.push(a, b, c, a, c, d);
-        } else {
-          indices.push(a, d, c, a, c, b);
-        }
-      }
-
-      // Emit manifold quads for all sign-changing interior grid edges
-      for (let iz = 1; iz < czCount; iz++) {
-        for (let iy = 1; iy < cyCount; iy++) {
-          for (let ix = 1; ix < cxCount; ix++) {
-            const v0 = vals[iz * nxy + iy * nx + ix];
-            const inside0 = v0 < 0;
-
-            // X-edge: (ix, iy, iz) -> (ix+1, iy, iz)
-            if (ix < cxCount) {
-              const v1 = vals[iz * nxy + iy * nx + (ix + 1)];
-              if (inside0 !== (v1 < 0)) {
-                const a = cellToVert[(iz - 1) * cxy + (iy - 1) * cxCount + ix];
-                const b = cellToVert[(iz - 1) * cxy + iy * cxCount + ix];
-                const c = cellToVert[iz * cxy + iy * cxCount + ix];
-                const d = cellToVert[iz * cxy + (iy - 1) * cxCount + ix];
-                pushQuad(a, b, c, d, !inside0);
-              }
-            }
-            // Y-edge: (ix, iy, iz) -> (ix, iy+1, iz)
-            if (iy < cyCount) {
-              const v1 = vals[iz * nxy + (iy + 1) * nx + ix];
-              if (inside0 !== (v1 < 0)) {
-                const a = cellToVert[(iz - 1) * cxy + iy * cxCount + (ix - 1)];
-                const b = cellToVert[iz * cxy + iy * cxCount + (ix - 1)];
-                const c = cellToVert[iz * cxy + iy * cxCount + ix];
-                const d = cellToVert[(iz - 1) * cxy + iy * cxCount + ix];
-                pushQuad(a, b, c, d, !inside0);
-              }
-            }
-            // Z-edge: (ix, iy, iz) -> (ix, iy, iz+1)
-            if (iz < czCount) {
-              const v1 = vals[(iz + 1) * nxy + iy * nx + ix];
-              if (inside0 !== (v1 < 0)) {
-                const a = cellToVert[iz * cxy + (iy - 1) * cxCount + (ix - 1)];
-                const b = cellToVert[iz * cxy + (iy - 1) * cxCount + ix];
-                const c = cellToVert[iz * cxy + iy * cxCount + ix];
-                const d = cellToVert[iz * cxy + iy * cxCount + (ix - 1)];
-                pushQuad(a, b, c, d, !inside0);
-              }
-            }
-          }
-        }
-      }
-
-      const vCount = verts.length / 3;
-      const positions = new Float32Array(verts);
-
-      // Build vertex adjacency for shrink-free Taubin smoothing (3 passes)
-      const adj = Array.from({ length: vCount }, () => []);
-      for (let i = 0; i < indices.length; i += 3) {
-        const a = indices[i], b = indices[i + 1], c = indices[i + 2];
-        adj[a].push(b, c);
-        adj[b].push(a, c);
-        adj[c].push(a, b);
-      }
-
-      const tmpPos = new Float32Array(positions.length);
-      function smoothPass(factor) {
-        for (let i = 0; i < vCount; i++) {
-          const nb = adj[i];
-          const nLen = nb.length;
-          const i3 = i * 3;
-          if (nLen === 0) {
-            tmpPos[i3] = positions[i3];
-            tmpPos[i3 + 1] = positions[i3 + 1];
-            tmpPos[i3 + 2] = positions[i3 + 2];
-            continue;
-          }
-          let ax = 0, ay = 0, az = 0;
-          for (let j = 0; j < nLen; j++) {
-            const n3 = nb[j] * 3;
-            ax += positions[n3];
-            ay += positions[n3 + 1];
-            az += positions[n3 + 2];
-          }
-          const inv = 1 / nLen;
-          tmpPos[i3]     = positions[i3]     + (ax * inv - positions[i3]) * factor;
-          tmpPos[i3 + 1] = positions[i3 + 1] + (ay * inv - positions[i3 + 1]) * factor;
-          tmpPos[i3 + 2] = positions[i3 + 2] + (az * inv - positions[i3 + 2]) * factor;
-        }
-        positions.set(tmpPos);
-      }
-
-      for (let p = 0; p < 3; p++) {
-        smoothPass(0.46);
-        smoothPass(-0.49);
-      }
-
-      // Compute silky-smooth analytical SDF gradient normals
-      const normals = new Float32Array(positions.length);
-      const eps = 0.012;
-      for (let i = 0; i < vCount; i++) {
-        const i3 = i * 3;
-        const px = positions[i3], py = positions[i3 + 1], pz = positions[i3 + 2];
-        const gx = evalSDF(px + eps, py, pz) - evalSDF(px - eps, py, pz);
-        const gy = evalSDF(px, py + eps, pz) - evalSDF(px, py - eps, pz);
-        const gz = evalSDF(px, py, pz + eps) - evalSDF(px, py, pz - eps);
-        const len = Math.hypot(gx, gy, gz) || 1;
-        normals[i3] = gx / len;
-        normals[i3 + 1] = gy / len;
-        normals[i3 + 2] = gz / len;
-      }
-
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-      geo.setAttribute('aRestPos', new THREE.BufferAttribute(new Float32Array(positions), 3));
-      geo.setIndex(indices);
-      return geo;
-    }
-
-    // =========================================================================
-    // 5. VELVET FUR & FRESNEL RIM SHADER (3D REST-SPACE, ZERO UV SEAMS!)
-    // =========================================================================
-    function createVelvetFurMaterial(breed, landmarks, shellOffset = 0.0, shellLayer = 0.0) {
-      const isShell = shellOffset > 0.0;
-
-      const mat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#ffffff'),
-        roughness: 0.96,
-        metalness: 0.0,
-        transparent: isShell,
-        depthWrite: !isShell,
-        side: isShell ? THREE.FrontSide : THREE.FrontSide
-      });
-
-      const uniforms = {
-        uColBase:   { value: new THREE.Color(breed.colBase) },
-        uColLight:  { value: new THREE.Color(breed.colLight) },
-        uColDark:   { value: new THREE.Color(breed.colDark) },
-        uColRim:    { value: new THREE.Color(breed.colRim) },
-        uPattern:   { value: breed.patternId },
-        uStretch:   { value: landmarks.stretch },
-        uHeadCx:    { value: landmarks.headCx },
-        uHeadCy:    { value: landmarks.headCy },
-        uSnoutX:    { value: landmarks.snoutEndX },
-        uSnoutY:    { value: landmarks.snoutEndY },
-        uShellOff:  { value: shellOffset },
-        uShellLayer:{ value: shellLayer },
-        uBlush:     { value: 0.0 }
-      };
-
-      mat.userData.uniforms = uniforms;
-
-      mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, uniforms);
-
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            '#include <common>',
-            `#include <common>
-            attribute vec3 aRestPos;
-            varying vec3 vRestPos;
-            varying vec3 vRestNormal;
-            uniform float uShellOff;
-            uniform float uHeadCx;
-            uniform float uHeadCy;
-            uniform float uSnoutX;
-            uniform float uSnoutY;
-            `
-          )
-          .replace(
-            '#include <begin_vertex>',
-            `#include <begin_vertex>
-            vRestPos = aRestPos;
-            vRestNormal = normalize(normal);
-            if (uShellOff > 0.0) {
-              // Suppress fur shell only right at nose tip (keep cheek/brow fur completely seamless)
-              float dNose = length(aRestPos - vec3(uSnoutX - 0.04, uSnoutY + 0.02, 0.0));
-              float faceMask = smoothstep(0.11, 0.20, dNose);
-              float effOff = uShellOff * faceMask;
-              transformed += objectNormal * effOff + vec3(0.0, -effOff * 0.18, 0.0);
-            }
-            `
-          );
-
-        shader.fragmentShader = shader.fragmentShader
-          .replace(
-            '#include <common>',
-            `#include <common>
-            varying vec3 vRestPos;
-            varying vec3 vRestNormal;
-            uniform vec3 uColBase;
-            uniform vec3 uColLight;
-            uniform vec3 uColDark;
-            uniform vec3 uColRim;
-            uniform float uPattern;
-            uniform float uStretch;
-            uniform float uHeadCx;
-            uniform float uHeadCy;
-            uniform float uSnoutX;
-            uniform float uSnoutY;
-            uniform float uShellOff;
-            uniform float uShellLayer;
-            uniform float uBlush;
-
-            float hash31(vec3 p) {
-              p = fract(p * vec3(443.897, 441.423, 437.195));
-              p += dot(p, p.yzx + 19.19);
-              return fract((p.x + p.y) * p.z);
-            }
-
-            float vnoise3(vec3 p) {
-              vec3 i = floor(p);
-              vec3 f = fract(p);
-              f = f * f * (3.0 - 2.0 * f);
-              return mix(
-                mix(
-                  mix(hash31(i + vec3(0,0,0)), hash31(i + vec3(1,0,0)), f.x),
-                  mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x),
-                  f.y
-                ),
-                mix(
-                  mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x),
-                  mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x),
-                  f.y
-                ),
-                f.z
-              );
-            }
-
-            // Soft 3D cellular spot field (seam-free round spots for Dalmatian)
-            float dalmatianSpots(vec3 p) {
-              vec3 q = p * 3.5;
-              vec3 i = floor(q);
-              vec3 f = fract(q);
-              float minD = 9.0;
-              for (int z = -1; z <= 1; z++) {
-                for (int y = -1; y <= 1; y++) {
-                  for (int x = -1; x <= 1; x++) {
-                    vec3 g = vec3(float(x), float(y), float(z));
-                    vec3 cell = i + g;
-                    float h = hash31(cell);
-                    if (h > 0.57) {
-                      vec3 off = vec3(
-                        hash31(cell + 13.1),
-                        hash31(cell + 27.3),
-                        hash31(cell + 41.7)
-                      ) * 0.70 + 0.15;
-                      float r = 0.16 + (h - 0.57) * 0.52;
-                      float d = length(g + off - f) - r;
-                      minD = min(minD, d);
-                    }
-                  }
-                }
-              }
-              return 1.0 - smoothstep(-0.025, 0.03, minD);
-            }
-            `
-          )
-          .replace(
-            '#include <color_fragment>',
-            `#include <color_fragment>
-            vec3 rp = vRestPos;
-            float az = abs(rp.z);
-
-            // Fine, silky velvety short puppy fur micro-grain (high frequency, soft tonal variation)
-            vec3 furCoord = vec3(rp.x * 58.0, rp.y * 105.0, rp.z * 105.0);
-            float f1 = vnoise3(furCoord);
-            float f2 = vnoise3(furCoord * 2.1 + 7.3);
-            float furGrain = f1 * 0.65 + f2 * 0.35;
-
-            // Fine downy outer shell strands (discard only on nose leather & concave under-neck)
-            if (uShellOff > 0.0) {
-              float dNose = length(rp - vec3(uSnoutX - 0.04, uSnoutY + 0.02, 0.0));
-              if (dNose < 0.145) discard;
-              // Prevent shell self-speckling inside concave neck crease
-              if (vRestNormal.y < -0.25 && rp.y > 0.12) discard;
-
-              float strand = vnoise3(rp * vec3(115.0, 150.0, 150.0) + vec3(uShellLayer * 0.4, 0.0, 0.0));
-              float thresh = mix(0.32, 0.66, uShellLayer);
-              if (strand < thresh) discard;
-            }
-
-            // Base coat color by breed (seam-free 3D coordinates!)
-            vec3 coat = uColBase;
-            float isDarkSpot = 0.0;
-
-            if (uPattern < 0.5) {
-              // 0: GOLDEN RETRIEVER PUPPY (warm honey back & velvety ear fringes, creamy chest/muzzle/paws)
-              float backRich = smoothstep(0.28, 0.72, rp.y);
-              float creamUnder = smoothstep(0.30, 0.05, rp.y);
-              float earZone = smoothstep(0.29, 0.38, az) * smoothstep(-0.55, -1.05, rp.x);
-              float muzzleLight = smoothstep(0.34, 0.05, length(rp - vec3(uHeadCx - 0.36, uHeadCy - 0.14, 0.0)));
-              coat = mix(uColBase, uColDark, backRich * 0.22 + earZone * 0.38);
-              coat = mix(coat, uColLight, clamp(creamUnder * 0.62 + muzzleLight * 0.38, 0.0, 0.82));
-            } else if (uPattern < 1.5) {
-              // 1: DALMATIAN (velvety warm-white coat + crisp dark charcoal round spots)
-              float spotMask = dalmatianSpots(rp);
-              isDarkSpot = spotMask;
-              coat = mix(uColLight, uColBase, smoothstep(0.08, 0.55, rp.y) * 0.42);
-              coat = mix(coat, uColDark, spotMask * 0.96);
-            } else if (uPattern < 2.5) {
-              // 2: BEAGLE TRICOLOR (chestnut head, rich dark saddle, snowy muzzle/paws/belly/tail-tip)
-              float saddle = smoothstep(0.54, 0.14, length(vec3((rp.x - 0.15) * 0.85, (rp.y - 0.56) * 1.15, rp.z * 1.05)));
-              float whiteUnder = smoothstep(0.24, 0.07, rp.y);
-              float whiteMuzzle = smoothstep(0.28, 0.08, length(rp - vec3(uHeadCx - 0.36, uHeadCy - 0.15, 0.0)));
-              float whiteTailTip = smoothstep(1.02 * uStretch, 1.24 * uStretch, rp.x);
-              float darkEar = smoothstep(0.30, 0.38, az) * smoothstep(-0.55, -1.02, rp.x);
-              isDarkSpot = saddle * 0.7;
-              coat = mix(uColBase, uColDark, clamp(saddle * 0.92 + darkEar * 0.46, 0.0, 0.95));
-              coat = mix(coat, uColLight, clamp(whiteUnder * 0.88 + whiteMuzzle * 0.90 + whiteTailTip * 0.92, 0.0, 0.96));
-            } else if (uPattern < 3.5) {
-              // 3: CORGI (foxy-orange back & ears, creamy white belly/ruff/muzzle/paws/blaze)
-              float whiteUnder = smoothstep(0.27, 0.08, rp.y);
-              float whiteRuff = smoothstep(0.32, 0.10, length(rp - vec3(-0.62 * uStretch, 0.25, 0.0)));
-              float whiteMuzzle = smoothstep(0.26, 0.07, length(rp - vec3(uHeadCx - 0.35, uHeadCy - 0.15, 0.0)));
-              float blaze = smoothstep(0.08, 0.01, az) * smoothstep(-0.78 * uStretch, -1.18 * uStretch, rp.x) * smoothstep(0.42, 0.72, rp.y);
-              coat = mix(uColBase, uColDark, smoothstep(0.36, 0.78, rp.y) * 0.22);
-              coat = mix(coat, uColLight, clamp(whiteUnder * 0.90 + whiteRuff * 0.78 + whiteMuzzle * 0.92 + blaze * 0.82, 0.0, 0.96));
-            } else {
-              // 4: SHIBA INU (warm sesame-ginger coat + soft cream urajiro cheeks/chest/belly)
-              float creamUnder = smoothstep(0.28, 0.07, rp.y);
-              float urajiroCheeks = smoothstep(0.28, 0.06, length(vec3(rp.x - (uHeadCx - 0.24), (rp.y - (uHeadCy - 0.17)) * 1.2, (az - 0.12) * 0.85)));
-              coat = mix(uColBase, uColDark, smoothstep(0.38, 0.80, rp.y) * 0.22);
-              coat = mix(coat, uColLight, clamp(creamUnder * 0.86 + urajiroCheeks * 0.86, 0.0, 0.95));
-            }
-
-            // Silky velvety micro-fur modulation (smooth & downy, zero coarse sponge grain)
-            coat *= mix(0.945, 1.055, furGrain);
-
-            // Subtle warm rosy cheek blush when happy
-            float cheekDist = length(vec3(rp.x - (uHeadCx - 0.22), rp.y - (uHeadCy - 0.11), az - 0.23));
-            float cheekMask = smoothstep(0.16, 0.02, cheekDist) * uBlush * 0.32;
-            coat = mix(coat, vec3(0.95, 0.56, 0.54), cheekMask);
-
-            // Soft contact ambient darkening close to carpet
-            float carpetAO = smoothstep(0.0, 0.15, rp.y);
-            coat *= mix(0.78, 1.0, carpetAO);
-
-            // Outer fur shells get slightly brighter sunlit plush tips (except on dark spots)
-            if (uShellOff > 0.0) {
-              coat = mix(coat, uColRim, (0.08 + uShellLayer * 0.12) * (1.0 - isDarkSpot * 0.85));
-            }
-
-            diffuseColor.rgb *= coat;
-            if (uShellOff > 0.0) {
-              diffuseColor.a = mix(0.40, 0.15, uShellLayer);
-            }
-            `
-          )
-          .replace(
-            '#include <dithering_fragment>',
-            `// VELVET FUR FRESNEL RIM LIGHT (sunlit warm downy peach-fuzz rim, zero plastic glare)
-            vec3 viewDir = normalize(vViewPosition);
-            vec3 nView = normalize(normal);
-            float ndotv = clamp(dot(nView, viewDir), 0.0, 1.0);
-            float fresnel = pow(1.0 - ndotv, 2.65);
-
-            // Soft upward-biased sunlit rim strongest on ears, crown & back silhouette
-            float upBias = clamp(vRestNormal.y * 0.52 + 0.56, 0.20, 1.0);
-            float rimBase = (uPattern > 0.5 && uPattern < 1.5) ? 0.18 : 0.34;
-            float rimStrength = (uShellOff > 0.0 ? rimBase * 1.2 : rimBase) * upBias;
-            gl_FragColor.rgb += uColRim * fresnel * rimStrength;
-
-            // Gentle warm velvet wrap light
-            gl_FragColor.rgb += uColBase * (1.0 - ndotv) * 0.032;
-
-            #include <dithering_fragment>
-            `
-          );
-      };
-
-      return mat;
-    }
-
-    // =========================================================================
-    // 6. THREE.JS SCENE, LIGHTING & COZY WOVEN CARPET ENVIRONMENT
+    // 3. THREE.JS RENDERER, SCENE, CAMERA & COVER-SAFE VIEWPORT ADAPTION
     // =========================================================================
     const canvas = document.getElementById('stage');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    const touchGlowEl = document.getElementById('touch-glow');
+    const fileNoticeEl = document.getElementById('file-notice');
+    const debugHudEl = document.getElementById('debug-hud');
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
 
     const scene = new THREE.Scene();
-    const currentBgColor = new THREE.Color(BREEDS[0].bgHex);
-    const targetBgColor = new THREE.Color(BREEDS[0].bgHex);
-    scene.background = currentBgColor;
+    scene.background = new THREE.Color('#dfd1bc');
 
-    const camera = new THREE.PerspectiveCamera(31, window.innerWidth / window.innerHeight, 0.1, 60);
-    const baseCamPos = new THREE.Vector3(-1.45, 2.38, 3.16);
-    const camTarget = new THREE.Vector3(-0.10, 0.38, 0.04);
+    const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 40);
+    const baseCamPos = new THREE.Vector3(0, 0, 6.0);
+    const camTarget = new THREE.Vector3(0, 0, 0.14);
 
-    function updateCameraFraming() {
+    let rugMesh = null;
+    let shadowMesh = null;
+    let tailMesh = null;
+    let bodyMesh = null;
+    let debugGroup = null;
+
+    // Viewport framing: object-fit:cover rug + puppy always centered in safe area
+    function updateViewportFit() {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const aspect = w / h;
+      const aspect = w / Math.max(h, 1);
+
       renderer.setSize(w, h, false);
       camera.aspect = aspect;
-
-      const narrowFactor = Math.max(1.0, 1.46 / Math.max(0.46, aspect));
-      camera.fov = aspect < 1.0 ? 34 + Math.min(8, (1.0 - aspect) * 12) : 30.5;
-      baseCamPos.set(
-        -1.45 * Math.pow(narrowFactor, 0.85),
-        2.38 * Math.pow(narrowFactor, 0.78),
-        3.16 * narrowFactor
-      );
-      camTarget.set(-0.10, 0.38, 0.04);
       camera.updateProjectionMatrix();
+
+      const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+
+      // Base cover framing for 4.0 x 3.0 (minus slight safety margin for parallax)
+      let visW, visH;
+      if (aspect >= ASPECT_43) {
+        // Landscape / widescreen: cover width, but guarantee enough height so head & front paws never clip
+        visW = 3.92;
+        visH = visW / aspect;
+        const minSafeH = 2.46;
+        if (visH < minSafeH) {
+          visH = minSafeH;
+          visW = visH * aspect;
+        }
+        baseCamPos.x = 0.0;
+        baseCamPos.y = -0.02;
+      } else {
+        // Tablet / portrait mobile: cover height, but zoom out smoothly so full puppy + tail stay inside safe zone
+        visH = 2.94;
+        visW = visH * aspect;
+        const minSafeW = 3.45;
+        if (visW < minSafeW) {
+          visW = minSafeW;
+          visH = visW / aspect;
+        }
+        // Subtle horizontal recenter on portrait so puppy body + tail sit centered
+        const portraitT = THREE.MathUtils.clamp((ASPECT_43 - aspect) / 0.75, 0, 1);
+        baseCamPos.x = -0.08 * (1 - portraitT) + 0.08 * portraitT;
+        baseCamPos.y = -0.02;
+      }
+
+      // Account for average puppy +Z depth (~0.24) when computing camera Z
+      const puppyMeanZ = 0.22;
+      baseCamPos.z = puppyMeanZ + visH / (2.0 * tanHalfFov);
+      camTarget.set(baseCamPos.x, baseCamPos.y, 0.14);
+
+      // Ensure rug background at z = -0.05 always covers frustum + parallax margin (min 1.06x)
+      if (rugMesh) {
+        const rugDist = baseCamPos.z - (-0.05);
+        const rugVisH = 2.0 * rugDist * tanHalfFov;
+        const rugVisW = rugVisH * aspect;
+        const parallaxPad = 0.34;
+        const scaleW = (rugVisW + parallaxPad) / PLANE_W;
+        const scaleH = (rugVisH + parallaxPad) / PLANE_H;
+        const coverScale = Math.max(1.06, scaleW, scaleH);
+        rugMesh.scale.set(coverScale, coverScale, 1);
+        rugMesh.position.set(baseCamPos.x * 0.45, baseCamPos.y * 0.45, -0.05);
+      }
     }
-    updateCameraFraming();
-    window.addEventListener('resize', updateCameraFraming);
 
-    // Warm afternoon sunlit living-room lighting
-    const hemiLight = new THREE.HemisphereLight('#fffaf0', '#bfa07a', 1.16);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight('#fff1d8', 1.52);
-    keyLight.position.set(-2.8, 5.4, 3.4);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.camera.near = 1.0;
-    keyLight.shadow.camera.far = 15;
-    const d = 3.2;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0004;
-    keyLight.shadow.radius = 5.0;
-    scene.add(keyLight);
-
-    // Back-top warm window rim light to accentuate velvety puppy fur
-    const rimLight = new THREE.DirectionalLight('#ffe6be', 0.72);
-    rimLight.position.set(2.8, 3.4, -3.2);
-    scene.add(rimLight);
-
-    // Subtle fill from front-right so face & eyes stay soft and warm
-    const fillLight = new THREE.DirectionalLight('#fff5e6', 0.36);
-    fillLight.position.set(2.2, 1.8, 3.5);
-    scene.add(fillLight);
-
-    // --- WARM WOVEN BOUCLÉ CARPET + SOFT BRAIDED HEM BORDER ---
-    const { map: rugMap, bumpMap: rugBump } = createWovenRugTextures();
-
-    const floorBaseMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#e6d9c5'),
-      roughness: 0.94,
-      metalness: 0.0
-    });
-    const floorBase = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), floorBaseMat);
-    floorBase.rotation.x = -Math.PI / 2;
-    floorBase.position.y = -0.035;
-    floorBase.receiveShadow = true;
-    scene.add(floorBase);
-
-    // Thick full-bleed woven rug with finished braided border edges + soft drop shadow
-    const rugGroup = new THREE.Group();
-    rugGroup.rotation.y = 0.22;
-    scene.add(rugGroup);
-
-    const rugMat = new THREE.MeshStandardMaterial({
-      map: rugMap,
-      bumpMap: rugBump,
-      bumpScale: 0.042,
-      roughness: 0.98,
-      metalness: 0.0,
-      color: new THREE.Color(BREEDS[0].rugTint)
-    });
-    const rugW = 14.0;
-    const rugD = 12.0;
-    const rugGeo = new THREE.BoxGeometry(rugW, 0.055, rugD, 16, 1, 16);
-    const rugMesh = new THREE.Mesh(rugGeo, rugMat);
-    rugMesh.position.set(1.2, -0.028, 0.6);
-    rugMesh.receiveShadow = true;
-    rugGroup.add(rugMesh);
-
-    // Chunky braided rug hem around the visible top-back & left edges
-    const hemMat = new THREE.MeshStandardMaterial({
-      map: rugMap,
-      bumpMap: rugBump,
-      bumpScale: 0.06,
-      roughness: 0.98,
-      metalness: 0.0,
-      color: new THREE.Color('#d9c8ae')
-    });
-    const hemLeft = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.072, rugD + 0.06), hemMat);
-    hemLeft.position.set(1.2 - rugW * 0.5 + 0.20, -0.020, 0.6);
-    hemLeft.receiveShadow = true;
-    rugGroup.add(hemLeft);
-
-    const hemBack = new THREE.Mesh(new THREE.BoxGeometry(rugW + 0.06, 0.072, 0.44), hemMat);
-    hemBack.position.set(1.2, -0.020, 0.6 - rugD * 0.5 + 0.20);
-    hemBack.receiveShadow = true;
-    rugGroup.add(hemBack);
-
-    // Sunbeam + cozy vignette overlay hugging the rug
-    const sunOverlayMat = new THREE.MeshBasicMaterial({
-      map: createSunbeamOverlayTexture(),
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.85
-    });
-    const sunOverlay = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), sunOverlayMat);
-    sunOverlay.rotation.x = -Math.PI / 2;
-    sunOverlay.position.y = 0.004;
-    scene.add(sunOverlay);
-
-    // Soft grounded contact shadow under puppy's belly & front paws
-    const contactShadowMat = new THREE.MeshBasicMaterial({
-      map: createSoftContactShadowTexture(),
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.72
-    });
-    const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(3.45, 2.25), contactShadowMat);
-    contactShadow.rotation.x = -Math.PI / 2;
-    contactShadow.position.set(-0.08, 0.006, 0.02);
-    scene.add(contactShadow);
+    updateViewportFit();
+    window.addEventListener('resize', updateViewportFit);
 
     // =========================================================================
-    // 7. BUILD SINGLE ORGANIC PUPPY RIG + SKINNING WEIGHTS + NATURAL FACE
+    // 4. IMAGE LOADING, AUTO WHITE-MATTE FALLBACK & 320x240 ALPHA/DEPTH CACHE
     // =========================================================================
-    let dogRig = null;
-    let interactableMeshes = [];
-    const meshCache = new Map();
-
-    function getOrBuildOrganicGeometry(breed) {
-      const key = `${breed.size}_${breed.earDrop}_${breed.earSoft}_${breed.tailMode}`;
-      if (meshCache.has(key)) {
-        const cached = meshCache.get(key);
-        return {
-          geometry: cached.geometry.clone(),
-          landmarks: cached.landmarks
-        };
-      }
-
-      const { evalSDF, landmarks } = createPuppySDF(breed);
-      const bounds = [-1.68 * landmarks.stretch, 1.65 * landmarks.stretch, -0.04, 1.32, -0.88, 0.88];
-      const dims = [66, 38, 44];
-      const geometry = extractOrganicMesh(evalSDF, bounds, dims);
-
-      // Ray-march outward from head interior along front-facing brow eye rays to get exact surface hit & RIGHT-HANDED tangent frames
-      const eyeAnchors = [-1, 1].map((side) => {
-        const ox = landmarks.headCx - 0.12;
-        const oy = landmarks.headCy + 0.04;
-        const oz = side * 0.04;
-        const dir = new THREE.Vector3(-0.88, 0.06, side * 0.46).normalize();
-        let px = ox, py = oy, pz = oz;
-        for (let step = 0; step < 80; step++) {
-          const d = evalSDF(px, py, pz);
-          if (d >= 0.004) break;
-          const stepLen = Math.max(0.005, Math.min(0.022, -d * 0.5 + 0.005));
-          px += dir.x * stepLen;
-          py += dir.y * stepLen;
-          pz += dir.z * stepLen;
-        }
-        const eps = 0.01;
-        const n = new THREE.Vector3(
-          evalSDF(px + eps, py, pz) - evalSDF(px - eps, py, pz),
-          evalSDF(px, py + eps, pz) - evalSDF(px, py - eps, pz),
-          evalSDF(px, py, pz + eps) - evalSDF(px, py, pz - eps)
-        ).normalize();
-        // Exact RIGHT-HANDED horizontal-up tangent basis: X = tUp x n, Y = tUp, Z = n (det = +1!)
-        const worldUp = new THREE.Vector3(0, 1, 0);
-        const tUp = worldUp.clone().addScaledVector(n, -worldUp.dot(n)).normalize();
-        const tHoriz = new THREE.Vector3().crossVectors(tUp, n).normalize();
-        const basis = new THREE.Matrix4().makeBasis(tHoriz, tUp, n);
-        const quat = new THREE.Quaternion().setFromRotationMatrix(basis);
-        // Sit flush on the plush brow surface (zero protrusion!)
-        const pos = new THREE.Vector3(px, py, pz).addScaledVector(n, 0.004);
-        return { side, pos, quat };
-      });
-
-      const lmWithEyes = { ...landmarks, eyeAnchors };
-      meshCache.set(key, { geometry, landmarks: lmWithEyes });
-      return { geometry: geometry.clone(), landmarks: lmWithEyes };
-    }
-
-    function disposeObject(obj) {
-      obj.traverse((child) => {
-        if (child.geometry) child.geometry.dispose();
-        if (child.material) {
-          if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
-          else child.material.dispose();
-        }
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(`Failed to load ${url}`));
+        img.src = url;
       });
     }
 
-    function smoothstep(edge0, edge1, x) {
-      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-      return t * t * (3 - 2 * t);
+    /**
+     * Applies fast separable inward Gaussian feathering to the Alpha channel only,
+     * softening the cutout perimeter by `featherPx` without expanding the silhouette
+     * or blurring interior fur details.
+     */
+    function featherAlphaInward(data, w, h, featherPx) {
+      if (!(featherPx > 0)) return;
+      const sigma = featherPx * 0.72;
+      const radius = Math.max(1, Math.ceil(featherPx * 2.2));
+      const kSize = radius * 2 + 1;
+      const kernel = new Float32Array(kSize);
+      let kSum = 0;
+      const inv2s2 = 1 / (2 * sigma * sigma);
+      for (let k = -radius; k <= radius; k++) {
+        const v = Math.exp(-(k * k) * inv2s2);
+        kernel[k + radius] = v;
+        kSum += v;
+      }
+      for (let i = 0; i < kSize; i++) kernel[i] /= kSum;
+
+      const total = w * h;
+      const origA = new Float32Array(total);
+      const tmpA = new Float32Array(total);
+      for (let i = 0; i < total; i++) {
+        origA[i] = data[i * 4 + 3] / 255.0;
+      }
+
+      // Horizontal pass
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          let acc = 0;
+          for (let k = -radius; k <= radius; k++) {
+            const sx = x + k < 0 ? 0 : (x + k >= w ? w - 1 : x + k);
+            acc += origA[row + sx] * kernel[k + radius];
+          }
+          tmpA[row + x] = acc;
+        }
+      }
+
+      // Vertical pass + strict inward clamp (keeps exterior 0, feathers inward 0->1)
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          const idx = row + x;
+          const a0 = origA[idx];
+          if (a0 <= 0.001) {
+            data[idx * 4 + 3] = 0;
+            continue;
+          }
+          let acc = 0;
+          for (let k = -radius; k <= radius; k++) {
+            const sy = y + k < 0 ? 0 : (y + k >= h ? h - 1 : y + k);
+            acc += tmpA[sy * w + x] * kernel[k + radius];
+          }
+          const softA = THREE.MathUtils.clamp((acc - 0.34) / 0.66, 0, 1);
+          const finalA = Math.min(a0, softA);
+          data[idx * 4 + 3] = Math.round(finalA * 255);
+        }
+      }
     }
 
-    function buildDog(breedIndex) {
-      if (dogRig) {
-        scene.remove(dogRig.root);
-        disposeObject(dogRig.root);
+    /**
+     * Checks if a cutout layer already has a real alpha channel.
+     * If it was exported as RGB on a solid white backdrop, extracts a clean
+     * border-connected feathered alpha matte with white-fringe decontamination.
+     * Always applies optional inward silhouette feathering + RGB edge dilation.
+     */
+    function prepareCutoutCanvas(img, { featherBand = 6, softTailRoot = false, featherPx = 0 } = {}) {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+
+      let imgData;
+      try {
+        imgData = ctx.getImageData(0, 0, w, h);
+      } catch (err) {
+        throw new Error('CORS_TAINTED');
       }
 
-      const breed = BREEDS[breedIndex];
-      const preset = SIZE_PRESETS[breed.size];
-      sound.setPitchScale(preset.pitch);
-      rugMat.color.set(breed.rugTint);
+      const data = imgData.data;
+      const total = w * h;
+      const queue = new Int32Array(total);
+      let head = 0;
+      let tail = 0;
 
-      const { geometry, landmarks } = getOrBuildOrganicGeometry(breed);
-      const posAttr = geometry.attributes.position;
-      const normAttr = geometry.attributes.normal;
-      const vCount = posAttr.count;
-
-      const restPos = new Float32Array(posAttr.array);
-      const restNorm = new Float32Array(normAttr.array);
-      const dentDisp = new Float32Array(vCount * 3);
-      const dentVel = new Float32Array(vCount * 3);
-
-      // Precompute smooth anatomical skinning weights for every vertex in the single organic mesh
-      const wHead  = new Float32Array(vCount);
-      const wEarL  = new Float32Array(vCount);
-      const wEarR  = new Float32Array(vCount);
-      const wButt  = new Float32Array(vCount);
-      const wTail  = new Float32Array(vCount);
-      const tailT  = new Float32Array(vCount);
-      const wBreath = new Float32Array(vCount);
-
-      for (let i = 0; i < vCount; i++) {
-        const x = restPos[i * 3];
-        const y = restPos[i * 3 + 1];
-        const z = restPos[i * 3 + 2];
-        const az = Math.abs(z);
-
-        // Smooth head & upper-neck weight (excludes front paws resting low on carpet!)
-        const abovePaws = smoothstep(0.22, 0.42, y);
-        wHead[i] = smoothstep(landmarks.neckPivotX + 0.16, landmarks.neckPivotX - 0.18, x) * abovePaws;
-
-        // Smooth ear flap / pinna weights (adapts to drooping vs upright organic ears)
-        const inEarX = 1.0 - smoothstep(0.18, 0.34, Math.abs(x - (landmarks.headCx + 0.04)));
-        let earW = 0;
-        if (breed.earSoft) {
-          const outZ = smoothstep(0.29, 0.36, az);
-          const earY = smoothstep(landmarks.headCy + 0.16, landmarks.headCy + 0.02, y) * smoothstep(0.12, 0.24, y);
-          earW = inEarX * outZ * earY;
-        } else {
-          const outZ = smoothstep(0.18, 0.26, az);
-          const earY = smoothstep(landmarks.headCy + 0.20, landmarks.headCy + 0.34, y);
-          earW = inEarX * outZ * earY;
+      // Detect whether native transparency already exists on borders
+      let hasNativeAlpha = false;
+      for (let x = 0; x < w; x += 16) {
+        if (data[x * 4 + 3] < 250 || data[((h - 1) * w + x) * 4 + 3] < 250) {
+          hasNativeAlpha = true;
+          break;
         }
-        if (z > 0) wEarL[i] = earW;
-        else wEarR[i] = earW;
-
-        // Plump hindquarters weight for juicy butt wiggle
-        wButt[i] = smoothstep(0.08 * landmarks.stretch, 0.52 * landmarks.stretch, x) * smoothstep(0.04, 0.18, y);
-
-        // Progressive spine weight along tail
-        const tRaw = (x - (landmarks.tailRootX - 0.06)) / 0.72;
-        wTail[i] = smoothstep(landmarks.tailRootX - 0.08, landmarks.tailRootX + 0.14, x);
-        tailT[i] = Math.max(0, Math.min(1.2, tRaw));
-
-        // Cozy chest/back breathing mask
-        const midX = 1.0 - smoothstep(0.10, 0.65, Math.abs(x - 0.04));
-        wBreath[i] = midX * smoothstep(0.14, 0.48, y);
+      }
+      if (!hasNativeAlpha) {
+        for (let y = 0; y < h; y += 16) {
+          if (data[(y * w) * 4 + 3] < 250 || data[(y * w + (w - 1)) * 4 + 3] < 250) {
+            hasNativeAlpha = true;
+            break;
+          }
+        }
       }
 
-      const root = new THREE.Group();
-      // Cozy 3/4 front-side turn so BOTH serene puppy eyes, muzzle, ears, back & tail are clearly visible
-      root.rotation.y = 0.56;
-      root.scale.setScalar(preset.scale);
-
-      // Main Single Continuous High-Poly Organic Mesh
-      const baseMat = createVelvetFurMaterial(breed, landmarks, 0.0, 0.0);
-      const bodyMesh = new THREE.Mesh(geometry, baseMat);
-      bodyMesh.castShadow = true;
-      bodyMesh.receiveShadow = true;
-      bodyMesh.userData = { zone: 'organic' };
-      root.add(bodyMesh);
-
-      // 3 Fine Silky Velvet Fur Shell Layers sharing the exact same deformed BufferGeometry!
-      const furMaterials = [baseMat];
-      const shellOffsets = [0.006, 0.013, 0.020];
-      shellOffsets.forEach((off, idx) => {
-        const sMat = createVelvetFurMaterial(breed, landmarks, off, idx / (shellOffsets.length - 1));
-        const sMesh = new THREE.Mesh(geometry, sMat);
-        sMesh.receiveShadow = true;
-        sMesh.renderOrder = idx + 1;
-        root.add(sMesh);
-        furMaterials.push(sMat);
-      });
-
-      // Invisible generous tail hitbox so hovering/swiping fast-wagging tail feels effortless
-      const tailHitGeo = new THREE.SphereGeometry(0.44, 10, 8);
-      tailHitGeo.scale(1.35, 0.9, 0.9);
-      const tailHitMesh = new THREE.Mesh(tailHitGeo, new THREE.MeshBasicMaterial({ visible: false }));
-      tailHitMesh.position.set(landmarks.tailRootX + 0.34, landmarks.tailRootY + 0.08, 0.06);
-      tailHitMesh.userData = { zone: 'tail' };
-      root.add(tailHitMesh);
-
-      // --- NATURAL EMBEDDED FACIAL FEATURES (anchored to faceAnchor, render cleanly over fur shells) ---
-      const faceAnchor = new THREE.Group();
-      faceAnchor.position.set(landmarks.neckPivotX, landmarks.neckPivotY, 0);
-      root.add(faceAnchor);
-
-      const hx = landmarks.headCx - landmarks.neckPivotX;
-      const hy = landmarks.headCy - landmarks.neckPivotY;
-      const sx = landmarks.snoutEndX - landmarks.neckPivotX;
-      const sy = landmarks.snoutEndY - landmarks.neckPivotY;
-
-      // Clean satin-matte dark espresso canine nose leather (zero fur bleed!)
-      const noseMat = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#231b18'),
-        roughness: 0.44,
-        metalness: 0.0,
-        clearcoat: 0.22,
-        clearcoatRoughness: 0.42
-      });
-      const noseGeo = new THREE.SphereGeometry(0.088, 22, 16);
-      noseGeo.scale(0.84, 0.66, 1.18);
-      const noseMesh = new THREE.Mesh(noseGeo, noseMat);
-      noseMesh.position.set(sx - 0.062, sy + 0.025, 0);
-      noseMesh.castShadow = true;
-      noseMesh.renderOrder = 10;
-      faceAnchor.add(noseMesh);
-
-      // Subtle canine muzzle smile crease
-      const creaseMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#35261e'),
-        roughness: 0.92,
-        metalness: 0.0
-      });
-      const mouthCurve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(sx + 0.04, sy - 0.072, -0.078),
-        new THREE.Vector3(sx - 0.01, sy - 0.105, 0),
-        new THREE.Vector3(sx + 0.04, sy - 0.072, 0.078)
-      );
-      const mouthMesh = new THREE.Mesh(new THREE.TubeGeometry(mouthCurve, 14, 0.0085, 8, false), creaseMat);
-      mouthMesh.renderOrder = 10;
-      faceAnchor.add(mouthMesh);
-
-      // Soft pink puppy tongue (tucked when calm, gently peeking & panting when happy)
-      const tonguePivot = new THREE.Group();
-      tonguePivot.position.set(sx + 0.015, sy - 0.095, 0);
-      faceAnchor.add(tonguePivot);
-
-      const tongueMat = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#e68996'),
-        roughness: 0.54,
-        metalness: 0.0,
-        clearcoat: 0.14
-      });
-      const tongueGeo = new THREE.SphereGeometry(0.082, 18, 14);
-      tongueGeo.scale(1.32, 0.28, 0.84);
-      const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
-      tongueMesh.position.set(-0.055, -0.016, 0);
-      tongueMesh.rotation.z = 0.42;
-      tongueMesh.renderOrder = 10;
-      tonguePivot.add(tongueMesh);
-
-      // NATURAL HORIZONTAL SLEEPY / BLISSFUL CLOSED PUPPY EYES (gentle almond creases, zero toy beads!)
-      const eyeInnerMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#261b15'),
-        roughness: 0.42,
-        metalness: 0.0
-      });
-      const eyelidCreaseMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#2c1e16'),
-        roughness: 0.92,
-        metalness: 0.0
-      });
-
-      const eyeSlits = [];
-      const relaxedEyelids = [];
-      const happyCreases = [];
-
-      for (const anchor of landmarks.eyeAnchors) {
-        const eyeGroup = new THREE.Group();
-        // Exact SDF surface point + horizontal tangent frame (local +X = horizontal across eye, +Y = up, +Z = outward normal)
-        eyeGroup.position.set(
-          anchor.pos.x - landmarks.neckPivotX,
-          anchor.pos.y - landmarks.neckPivotY,
-          anchor.pos.z
-        );
-        eyeGroup.quaternion.copy(anchor.quat);
-        faceAnchor.add(eyeGroup);
-
-        // Soft horizontal sleepy almond dark eye (gently half-lidded, hugs curved brow cleanly)
-        const slitGeo = new THREE.SphereGeometry(0.036, 16, 12);
-        slitGeo.scale(1.38, 0.44, 0.30);
-        const slitMesh = new THREE.Mesh(slitGeo, eyeInnerMat);
-        slitMesh.position.set(0, -0.006, 0.002);
-        slitMesh.renderOrder = 12;
-        eyeGroup.add(slitMesh);
-        eyeSlits.push(slitMesh);
-
-        // Soft horizontal arched upper eyelash crease (serene sleepy Golden puppy expression!)
-        const lidCurve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(-0.056, -0.006, -0.008),
-          new THREE.Vector3( 0.000,  0.012,  0.009),
-          new THREE.Vector3( 0.056, -0.006, -0.008)
-        );
-        const lidMesh = new THREE.Mesh(new THREE.TubeGeometry(lidCurve, 18, 0.010, 8, false), eyelidCreaseMat);
-        lidMesh.renderOrder = 13;
-        eyeGroup.add(lidMesh);
-        relaxedEyelids.push(lidMesh);
-
-        // Blissful gently-curved closed smiling eye crease (^ ^) when petted!
-        const happyCurve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(-0.062, -0.014, -0.010),
-          new THREE.Vector3( 0.000,  0.022,  0.010),
-          new THREE.Vector3( 0.062, -0.014, -0.010)
-        );
-        const happyMesh = new THREE.Mesh(new THREE.TubeGeometry(happyCurve, 18, 0.0115, 8, false), eyelidCreaseMat);
-        happyMesh.scale.setScalar(0.001);
-        happyMesh.renderOrder = 13;
-        eyeGroup.add(happyMesh);
-        happyCreases.push(happyMesh);
+      // Check corners are near-white when no native alpha exists
+      let needsWhiteMatte = !hasNativeAlpha;
+      if (needsWhiteMatte) {
+        const cornerIdx = [0, (w - 1) * 4, ((h - 1) * w) * 4, ((h - 1) * w + (w - 1)) * 4];
+        for (const ci of cornerIdx) {
+          if (data[ci] < 240 || data[ci + 1] < 240 || data[ci + 2] < 240) {
+            needsWhiteMatte = false;
+            break;
+          }
+        }
       }
 
-      scene.add(root);
-      interactableMeshes = [bodyMesh, tailHitMesh];
+      if (needsWhiteMatte) {
+      // Step 1: BFS exterior background flood-fill from image border (distFromWhite <= 18)
+      const bg = new Uint8Array(total);
+      head = 0;
+      tail = 0;
 
-      dogRig = {
-        breed,
-        preset,
-        landmarks,
-        root,
-        bodyMesh,
-        faceAnchor,
-        geometry,
-        restPos,
-        restNorm,
-        dentDisp,
-        dentVel,
-        dentActive: false,
-        vCount,
-        wHead,
-        wEarL,
-        wEarR,
-        wButt,
-        wTail,
-        tailT,
-        wBreath,
-        furMaterials,
-        tonguePivot,
-        eyeSlits,
-        relaxedEyelids,
-        happyCreases,
-        // Spring & emotion animation states
-        popScale: 0.78,
-        popVel: 4.2,
-        squash: 0,
-        squashVel: 0,
-        buttWiggle: 0,
-        buttWiggleVel: 0,
-        headNod: 0,
-        headNodVel: 0,
-        headTilt: 0,
-        headTiltVel: 0,
-        earWobbleL: 0,
-        earVelL: 0,
-        earWobbleR: 0,
-        earVelR: 0,
-        tailPhase: 0,
-        tailBoost: 0,
-        blinkTimer: 2.4,
-        blinkAmount: 0
+      const isPureBg = (idx) => {
+        const i4 = idx * 4;
+        const dr = 255 - data[i4];
+        const dg = 255 - data[i4 + 1];
+        const db = 255 - data[i4 + 2];
+        return (dr * dr + dg * dg + db * db) <= 324; // dist <= 18
       };
-    }
 
-    // =========================================================================
-    // 8. LOCAL GAUSSIAN SOFT-TISSUE DENTING ON SINGLE ORGANIC MESH
-    // =========================================================================
-    function applyOrganicDent(rig, localPoint, localNormal, radius, strength) {
-      const { restPos, dentDisp, dentVel, vCount } = rig;
-      const r2 = radius * radius;
-      let touched = false;
-      for (let i = 0; i < vCount; i++) {
-        const i3 = i * 3;
-        const dx = restPos[i3]     - localPoint.x;
-        const dy = restPos[i3 + 1] - localPoint.y;
-        const dz = restPos[i3 + 2] - localPoint.z;
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < r2) {
-          const w = Math.exp(-d2 / (r2 * 0.28));
-          const imp = -strength * w;
-          dentVel[i3]     += localNormal.x * imp;
-          dentVel[i3 + 1] += localNormal.y * imp;
-          dentVel[i3 + 2] += localNormal.z * imp;
-
-          dentDisp[i3]     = THREE.MathUtils.clamp(dentDisp[i3]     + localNormal.x * imp * 0.026, -0.14, 0.14);
-          dentDisp[i3 + 1] = THREE.MathUtils.clamp(dentDisp[i3 + 1] + localNormal.y * imp * 0.026, -0.14, 0.14);
-          dentDisp[i3 + 2] = THREE.MathUtils.clamp(dentDisp[i3 + 2] + localNormal.z * imp * 0.026, -0.14, 0.14);
-          touched = true;
+      const enqueueBg = (idx) => {
+        if (!bg[idx] && isPureBg(idx)) {
+          bg[idx] = 1;
+          queue[tail++] = idx;
         }
+      };
+
+      for (let x = 0; x < w; x++) {
+        enqueueBg(x);
+        enqueueBg((h - 1) * w + x);
       }
-      if (touched) rig.dentActive = true;
-    }
+      for (let y = 1; y < h - 1; y++) {
+        enqueueBg(y * w);
+        enqueueBg(y * w + (w - 1));
+      }
 
-    function updateOrganicSkinning(rig, dt, elapsed, happiness) {
-      const {
-        geometry, restPos, dentDisp, dentVel, vCount,
-        wHead, wEarL, wEarR, wButt, wTail, tailT, wBreath, landmarks
-      } = rig;
+      while (head < tail) {
+        const cur = queue[head++];
+        const x = cur % w;
+        const y = (cur - x) / w;
+        if (x > 0)     enqueueBg(cur - 1);
+        if (x < w - 1) enqueueBg(cur + 1);
+        if (y > 0)     enqueueBg(cur - w);
+        if (y < h - 1) enqueueBg(cur + w);
+      }
 
-      // Step local Gaussian spring-damper denting
-      if (rig.dentActive) {
-        const stiff = 135.0;
-        const damp = 12.0;
-        let maxE = 0;
-        for (let i = 0; i < vCount * 3; i++) {
-          const d = dentDisp[i];
-          let v = dentVel[i];
-          v += (-stiff * d - damp * v) * dt;
-          const nd = d + v * dt;
-          dentVel[i] = v;
-          dentDisp[i] = nd;
-          const e = Math.abs(nd) + Math.abs(v) * 0.05;
-          if (e > maxE) maxE = e;
-        }
-        if (maxE < 0.0004) {
-          dentDisp.fill(0);
-          dentVel.fill(0);
-          rig.dentActive = false;
+      // Step 2: Distance transform inward from exterior background up to maxBand
+      const solidStart = softTailRoot ? 5 : 4;
+      const maxBand = softTailRoot ? 26 : Math.max(featherBand, solidStart + 2);
+      const dist = new Uint8Array(total);
+      dist.fill(255);
+      head = 0;
+      tail = 0;
+
+      for (let i = 0; i < total; i++) {
+        if (bg[i]) {
+          dist[i] = 0;
+          data[i * 4 + 3] = 0;
+          const x = i % w;
+          const y = (i - x) / w;
+          if (
+            (x > 0 && !bg[i - 1]) ||
+            (x < w - 1 && !bg[i + 1]) ||
+            (y > 0 && !bg[i - w]) ||
+            (y < h - 1 && !bg[i + w])
+          ) {
+            queue[tail++] = i;
+          }
         }
       }
 
-      // Compute continuous skeletal deformation parameters
-      const breathRate = 1.75 + happiness * 2.5;
-      const breathAmp = Math.sin(elapsed * breathRate) * (0.018 + happiness * 0.010);
+      while (head < tail) {
+        const cur = queue[head++];
+        const dNext = dist[cur] + 1;
+        if (dNext > maxBand) continue;
+        const x = cur % w;
+        const y = (cur - x) / w;
 
-      const sqY = Math.max(0.76, 1.0 + rig.squash * 0.30);
-      const sqXZ = Math.max(0.86, 1.0 - rig.squash * 0.18);
+        const visit = (nb) => {
+          if (dist[nb] > dNext) {
+            dist[nb] = dNext;
+            queue[tail++] = nb;
+          }
+        };
+        if (x > 0)     visit(cur - 1);
+        if (x < w - 1) visit(cur + 1);
+        if (y > 0)     visit(cur - w);
+        if (y < h - 1) visit(cur + w);
+      }
 
-      // Head affectionate tilt & nod around natural neck pivot (turned slightly toward viewer so both eyes shine)
-      const hYaw   = 0.22 + Math.sin(elapsed * 1.1) * 0.032 * happiness;
-      const hPitch = rig.headNod * 0.16 - happiness * 0.06;
-      const hRoll  = rig.headTilt * 0.16 + Math.sin(elapsed * 1.4) * 0.026 * happiness;
-      const cosY = Math.cos(hYaw), sinY = Math.sin(hYaw);
-      const cosP = Math.cos(hPitch), sinP = Math.sin(hPitch);
-      const cosR = Math.cos(hRoll), sinR = Math.sin(hRoll);
+      // Step 3: Propagate true solid interior foreground RGB outward (d = solidStart -> 1)
+      // so we can solve exact white-matte inversion C = a*F + (1-a)*255 with zero halo.
+      const fgR = new Float32Array(total);
+      const fgG = new Float32Array(total);
+      const fgB = new Float32Array(total);
+      const hasFg = new Uint8Array(total);
 
-      // Update faceAnchor in lockstep with head rotation!
-      rig.faceAnchor.rotation.set(hRoll, hYaw, hPitch);
-      rig.faceAnchor.position.set(
-        landmarks.neckPivotX * sqXZ,
-        landmarks.neckPivotY * sqY,
-        0
-      );
-
-      // Airplane ears (smooth outward & backward sweep with zero tearing)
-      const airplane = THREE.MathUtils.smoothstep(happiness, 0.22, 0.82);
-
-      // Tail progressive wave wag
-      const wagFreq = 2.0 + happiness * 11.5 + rig.tailBoost * 15.5;
-      const wagAmp  = 0.10 + happiness * 0.34 + rig.tailBoost * 0.36;
-      rig.tailPhase += dt * wagFreq;
-
-      // Butt wiggle sway
-      const bw = rig.buttWiggle;
-
-      const posArr = geometry.attributes.position.array;
-      const nxP = landmarks.neckPivotX;
-      const nyP = landmarks.neckPivotY;
-      const isFloppy = rig.breed.earSoft;
-
-      for (let i = 0; i < vCount; i++) {
-        const i3 = i * 3;
-        let x = restPos[i3]     + dentDisp[i3];
-        let y = restPos[i3 + 1] + dentDisp[i3 + 1];
-        let z = restPos[i3 + 2] + dentDisp[i3 + 2];
-
-        // 1. Cozy ribcage breathing
-        const wb = wBreath[i];
-        if (wb > 0.001) {
-          y += breathAmp * wb;
-          z += (z > 0 ? 1 : -1) * breathAmp * 0.35 * wb;
+      for (let i = 0; i < total; i++) {
+        if (dist[i] >= solidStart) {
+          const i4 = i * 4;
+          fgR[i] = data[i4];
+          fgG[i] = data[i4 + 1];
+          fgB[i] = data[i4 + 2];
+          hasFg[i] = 1;
         }
+      }
 
-        // 2. Natural ear gravity wobble + airplane-ear sweep
-        const eL = wEarL[i];
-        const eR = wEarR[i];
-        if (eL > 0.001 || eR > 0.001) {
-          const ew = eL > 0 ? eL : eR;
-          const side = eL > 0 ? 1 : -1;
-          const wob = eL > 0 ? rig.earWobbleL : rig.earWobbleR;
-          if (isFloppy) {
-            x += (airplane * 0.13 + wob * 0.04) * ew;
-            y += (airplane * 0.07 + Math.abs(wob) * 0.022) * ew;
-            z += side * (airplane * 0.08 + wob * 0.036) * ew;
+      // Outward ring-by-ring propagation from solidStart-1 down to 1
+      for (let targetD = solidStart - 1; targetD >= 1; targetD--) {
+        for (let i = 0; i < total; i++) {
+          if (dist[i] !== targetD) continue;
+          const x = i % w;
+          const y = (i - x) / w;
+          let sr = 0, sg = 0, sb = 0, cnt = 0;
+          for (let oy = -1; oy <= 1; oy++) {
+            const ny = y + oy;
+            if (ny < 0 || ny >= h) continue;
+            for (let ox = -1; ox <= 1; ox++) {
+              const nx = x + ox;
+              if (nx < 0 || nx >= w) continue;
+              const nb = ny * w + nx;
+              if (hasFg[nb]) {
+                sr += fgR[nb];
+                sg += fgG[nb];
+                sb += fgB[nb];
+                cnt++;
+              }
+            }
+          }
+          if (cnt > 0) {
+            fgR[i] = sr / cnt;
+            fgG[i] = sg / cnt;
+            fgB[i] = sb / cnt;
+            hasFg[i] = 1;
           } else {
-            // Upright Corgi/Shiba ears fold smoothly down & back into adorable airplane ears
-            x += (airplane * 0.16 + wob * 0.04) * ew;
-            y -= (airplane * 0.13 - Math.abs(wob) * 0.02) * ew;
-            z += side * (airplane * 0.14 + wob * 0.04) * ew;
+            const i4 = i * 4;
+            fgR[i] = data[i4];
+            fgG[i] = data[i4 + 1];
+            fgB[i] = data[i4 + 2];
+            hasFg[i] = 1;
+          }
+        }
+      }
+
+      // Step 4: Closed-form white-matte alpha inversion + fringe color replacement
+      for (let i = 0; i < total; i++) {
+        const d = dist[i];
+        if (d === 0 || d > maxBand) continue;
+        const i4 = i * 4;
+        const r = data[i4];
+        const g = data[i4 + 1];
+        const b = data[i4 + 2];
+
+        const fr = fgR[i];
+        const fg = fgG[i];
+        const fb = fgB[i];
+
+        // Project (W - C) onto (W - F) to recover exact alpha over pure white backdrop
+        const wfr = 255 - fr;
+        const wfg = 255 - fg;
+        const wfb = 255 - fb;
+        const wf2 = wfr * wfr + wfg * wfg + wfb * wfb;
+
+        const wcr = 255 - r;
+        const wcg = 255 - g;
+        const wcb = 255 - b;
+        const whiteDist = Math.sqrt(wcr * wcr + wcg * wcg + wcb * wcb);
+
+        let alpha = 1.0;
+
+        if (d < solidStart) {
+          if (wf2 > 900) {
+            // Exact projection for dark/midtone fur (paws, inner legs, belly, ears)
+            alpha = THREE.MathUtils.clamp((wcr * wfr + wcg * wfg + wcb * wfb) / wf2, 0, 1);
+            // Slight contrast tighten on outermost 2px to scrub WebP compression haze
+            if (d === 1) alpha = THREE.MathUtils.clamp((alpha - 0.14) / 0.86, 0, 0.72);
+            else if (d === 2) alpha = THREE.MathUtils.clamp((alpha - 0.06) / 0.94, 0, 0.96);
+          } else {
+            // Very bright sunlit rim fur (head top / back rim): gentle color-distance ramp
+            alpha = THREE.MathUtils.clamp((whiteDist - 14) / 42, 0, 1);
+          }
+
+          // Replace white-contaminated edge RGB with true interior fur color F
+          const blendF = d <= 2 ? 1.0 : (1.0 - alpha * 0.65);
+          data[i4]     = THREE.MathUtils.clamp(Math.round(THREE.MathUtils.lerp(r, fr, blendF)), 0, 255);
+          data[i4 + 1] = THREE.MathUtils.clamp(Math.round(THREE.MathUtils.lerp(g, fg, blendF)), 0, 255);
+          data[i4 + 2] = THREE.MathUtils.clamp(Math.round(THREE.MathUtils.lerp(b, fb, blendF)), 0, 255);
+          data[i4 + 3] = Math.round(alpha * 255);
+        } else if (softTailRoot) {
+          // Tail root feathered overlap zone (u < 0.765)
+          const minC = Math.min(r, g, b);
+          const rootZone = ((i % w) / w) < 0.765;
+          if (rootZone && minC > 155) {
+            alpha = THREE.MathUtils.clamp((whiteDist - 12) / 115, 0, 1);
+            const safeA = Math.max(alpha, 0.2);
+            const invW = (1.0 - alpha) * 255.0;
+            data[i4]     = THREE.MathUtils.clamp(Math.round((r - invW) / safeA), 0, 255);
+            data[i4 + 1] = THREE.MathUtils.clamp(Math.round((g - invW) / safeA), 0, 255);
+            data[i4 + 2] = THREE.MathUtils.clamp(Math.round((b - invW) / safeA), 0, 255);
+            data[i4 + 3] = Math.round(alpha * 255);
+          }
+        }
+      }
+      } // end if (needsWhiteMatte)
+
+      // Step 5: Subtle inward alpha feathering around the silhouette
+      if (featherPx > 0) {
+        featherAlphaInward(data, w, h, featherPx);
+      }
+
+      // Step 6: Dilate foreground RGB 4px outward into alpha=0 exterior pixels
+      // so WebGL linear/mipmap filtering NEVER bleeds (255,255,255) white into edges.
+      const outDist = new Uint8Array(total);
+      outDist.fill(255);
+      head = 0;
+      tail = 0;
+
+      for (let i = 0; i < total; i++) {
+        if (data[i * 4 + 3] > 24) {
+          outDist[i] = 0;
+          const x = i % w;
+          const y = (i - x) / w;
+          if (
+            (x > 0 && data[(i - 1) * 4 + 3] <= 24) ||
+            (x < w - 1 && data[(i + 1) * 4 + 3] <= 24) ||
+            (y > 0 && data[(i - w) * 4 + 3] <= 24) ||
+            (y < h - 1 && data[(i + w) * 4 + 3] <= 24)
+          ) {
+            queue[tail++] = i;
+          }
+        }
+      }
+
+      while (head < tail) {
+        const cur = queue[head++];
+        const dNext = outDist[cur] + 1;
+        if (dNext > 4) continue;
+        const c4 = cur * 4;
+        const x = cur % w;
+        const y = (cur - x) / w;
+
+        const spread = (nb) => {
+          if (outDist[nb] > dNext) {
+            outDist[nb] = dNext;
+            const n4 = nb * 4;
+            data[n4]     = data[c4];
+            data[n4 + 1] = data[c4 + 1];
+            data[n4 + 2] = data[c4 + 2];
+            queue[tail++] = nb;
+          }
+        };
+        if (x > 0)     spread(cur - 1);
+        if (x < w - 1) spread(cur + 1);
+        if (y > 0)     spread(cur - w);
+        if (y < h - 1) spread(cur + w);
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      return c;
+    }
+
+    function buildAlphaCache(source) {
+      const c = document.createElement('canvas');
+      c.width = HIT_CACHE_W;
+      c.height = HIT_CACHE_H;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(source, 0, 0, HIT_CACHE_W, HIT_CACHE_H);
+      const rgba = ctx.getImageData(0, 0, HIT_CACHE_W, HIT_CACHE_H).data;
+      const alpha = new Uint8Array(HIT_CACHE_W * HIT_CACHE_H);
+      for (let i = 0; i < alpha.length; i++) {
+        alpha[i] = rgba[i * 4 + 3];
+      }
+      return alpha;
+    }
+
+    function buildDepthCache(img) {
+      const c = document.createElement('canvas');
+      c.width = HIT_CACHE_W;
+      c.height = HIT_CACHE_H;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, HIT_CACHE_W, HIT_CACHE_H);
+      const rgba = ctx.getImageData(0, 0, HIT_CACHE_W, HIT_CACHE_H).data;
+      const depth = new Float32Array(HIT_CACHE_W * HIT_CACHE_H);
+      for (let i = 0; i < depth.length; i++) {
+        depth[i] = rgba[i * 4] / 255.0;
+      }
+      return depth;
+    }
+
+    let bodyAlphaCache = null;
+    let tailAlphaCache = null;
+    let depthCache = null;
+
+    function sampleCache(cache, u, v) {
+      if (!cache || u < 0 || u > 1 || v < 0 || v > 1) return 0;
+      const x = Math.min(HIT_CACHE_W - 1, Math.max(0, Math.round(u * (HIT_CACHE_W - 1))));
+      const y = Math.min(HIT_CACHE_H - 1, Math.max(0, Math.round((1.0 - v) * (HIT_CACHE_H - 1))));
+      return cache[y * HIT_CACHE_W + x];
+    }
+
+    function createContactShadowTexture(bodyCanvas) {
+      const w = 512, h = 384; // Strict 4:3 aligned with body plane
+
+      // 1. Extract lower-contact weighted silhouette in warm espresso tone
+      // (strong along paws, forelegs, belly & hind paw; fades out on lifted sunlit crown/back top)
+      const silCanvas = document.createElement('canvas');
+      silCanvas.width = w;
+      silCanvas.height = h;
+      const sctx = silCanvas.getContext('2d');
+      sctx.drawImage(bodyCanvas, 0, 0, w, h);
+
+      sctx.globalCompositeOperation = 'source-in';
+      sctx.fillStyle = '#2f1d0d';
+      sctx.fillRect(0, 0, w, h);
+
+      // Vertical contact weight mask: suppress shadow behind lifted sunlit head top & upper back
+      sctx.globalCompositeOperation = 'destination-in';
+      const vMask = sctx.createLinearGradient(0, h * 0.22, 0, h * 0.66);
+      vMask.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
+      vMask.addColorStop(0.42, 'rgba(0, 0, 0, 0.35)');
+      vMask.addColorStop(0.78, 'rgba(0, 0, 0, 0.92)');
+      vMask.addColorStop(1.0, 'rgba(0, 0, 0, 1.0)');
+      sctx.fillStyle = vMask;
+      sctx.fillRect(0, 0, w, h);
+
+      // 2. Compose two-stage contour-matched soft contact shadow (tight AO + soft floor drop)
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = w;
+      outCanvas.height = h;
+      const ctx = outCanvas.getContext('2d');
+
+      // Pass A: Soft wider ambient floor shadow underneath torso & paws
+      ctx.save();
+      ctx.filter = 'blur(16px)';
+      ctx.globalAlpha = 0.32;
+      ctx.drawImage(silCanvas, -2, 11, w, h);
+      ctx.restore();
+
+      // Pass B: Tight warm contact AO hugging front paws, forelegs, belly & hind paw
+      ctx.save();
+      ctx.filter = 'blur(6px)';
+      ctx.globalAlpha = 0.44;
+      ctx.drawImage(silCanvas, -1, 5, w, h);
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(outCanvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
+    // =========================================================================
+    // 5. CUSTOM 2.5D SHADERS (LAYER 1B SHADOW + LAYER 2 TAIL + LAYER 3 BODY)
+    // =========================================================================
+    const SHADOW_VERTEX_SHADER = /* glsl */ `
+      uniform sampler2D uDepthMap;
+      uniform float uDepthScale;
+      uniform float uSquash;
+      uniform float uGroundV;
+
+      varying vec2 vUv;
+
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+
+        // Track puppy depth surface strictly 0.024 behind body so contour shadow stays locked to paws
+        float depth = texture2D(uDepthMap, uv).r;
+        pos.z += depth * uDepthScale - 0.024;
+
+        // Subtle outward spread around puppy center when patted
+        float press = max(0.0, -uSquash);
+        vec2 center = vec2(-0.22, -0.35);
+        pos.xy = center + (pos.xy - center) * vec2(1.0 + press * 0.055, 1.0 + press * 0.04);
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }
+    `;
+
+    const SHADOW_FRAGMENT_SHADER = /* glsl */ `
+      uniform sampler2D uShadowMap;
+      uniform float uOpacity;
+
+      varying vec2 vUv;
+
+      void main() {
+        vec4 tex = texture2D(uShadowMap, vUv);
+        float a = tex.a * uOpacity;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(tex.rgb, a);
+        #include <colorspace_fragment>
+      }
+    `;
+    const TAIL_VERTEX_SHADER = /* glsl */ `
+      uniform sampler2D uDepthMap;
+      uniform float uDepthScale;
+      uniform vec2 uTailPivot;
+      uniform vec2 uTailTip;
+      uniform float uTailPhase;
+      uniform float uWagAmp;
+      uniform float uSquash;
+      uniform float uButtWiggle;
+      uniform float uGroundV;
+
+      varying vec2 vUv;
+
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+
+        // Match Layer 3 depth relief so tail root locks under camera parallax
+        float depth = texture2D(uDepthMap, uv).r;
+        pos.z += depth * uDepthScale;
+
+        // Progressive wave rotation strictly outside tail root (t = 0 has zero wag)
+        vec2 aspect = vec2(${ASPECT_43.toFixed(6)}, 1.0);
+        vec2 pivotA = uTailPivot * aspect;
+        vec2 tipA   = uTailTip * aspect;
+        vec2 axis   = tipA - pivotA;
+        float axisLen = max(length(axis), 0.001);
+        vec2 axisDir  = axis / axisLen;
+        vec2 relA     = uv * aspect - pivotA;
+
+        float t = clamp(dot(relA, axisDir) / axisLen, 0.0, 1.35);
+        float wagMask = smoothstep(0.0, 0.12, t) * pow(t, 1.35);
+
+        float waveAngle = sin(uTailPhase - t * 1.55) * uWagAmp * wagMask;
+        float ca = cos(waveAngle);
+        float sa = sin(waveAngle);
+
+        vec2 pivotWorld = vec2(
+          (uTailPivot.x - 0.5) * ${PLANE_W.toFixed(2)},
+          (uTailPivot.y - 0.5) * ${PLANE_H.toFixed(2)}
+        );
+        vec2 relW = pos.xy - pivotWorld;
+        vec2 rotW = vec2(
+          relW.x * ca - relW.y * sa,
+          relW.x * sa + relW.y * ca
+        );
+        pos.xy = pivotWorld + rotW;
+        pos.z += cos(uTailPhase - t * 1.55) * uWagAmp * 0.08 * wagMask;
+
+        // Lock tail root with rump squash & butt wiggle so no seam ever opens
+        float rootHeight = max(0.0, uTailPivot.y - uGroundV);
+        pos.y += uSquash * 0.14 * rootHeight;
+        pos.x -= uSquash * 0.05 * (uTailPivot.x - 0.44);
+
+        float rootButtW = smoothstep(0.48, 0.66, uTailPivot.x) * smoothstep(0.18, 0.42, uTailPivot.y);
+        pos.x += uButtWiggle * 0.042 * rootButtW;
+        pos.y += abs(uButtWiggle) * 0.014 * rootButtW;
+        pos.z += uButtWiggle * 0.025 * rootButtW;
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }
+    `;
+
+    const TAIL_FRAGMENT_SHADER = /* glsl */ `
+      uniform sampler2D uTailMap;
+      varying vec2 vUv;
+
+      void main() {
+        vec4 tex = texture2D(uTailMap, vUv);
+        if (tex.a < 0.01) discard;
+        gl_FragColor = tex;
+        #include <colorspace_fragment>
+      }
+    `;
+
+    const BODY_VERTEX_SHADER = /* glsl */ `
+      uniform sampler2D uDepthMap;
+      uniform float uDepthScale;
+      uniform float uTime;
+      uniform float uHappiness;
+      uniform float uSquash;
+      uniform float uButtWiggle;
+      uniform float uHeadNod;
+      uniform float uHeadTilt;
+      uniform vec2 uTorsoCenter;
+      uniform vec2 uHeadCenter;
+      uniform float uGroundV;
+
+      uniform vec4 uPressPosRadDisp[${MAX_PRESS_SLOTS}];
+      uniform vec2 uPressDir[${MAX_PRESS_SLOTS}];
+
+      varying vec2 vUv;
+
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+
+        // 1. 2.5D depth relief along +Z
+        float depth = texture2D(uDepthMap, uv).r;
+        pos.z += depth * uDepthScale;
+
+        vec2 aspect = vec2(${ASPECT_43.toFixed(6)}, 1.0);
+
+        // 2. Cozy ribcage breathing centered on torso (0.56, 0.63)
+        vec2 dTorso = (uv - uTorsoCenter) * vec2(1.0 / 0.21, 1.0 / 0.17);
+        float breathMask = exp(-0.5 * dot(dTorso, dTorso));
+        float breathRate = 1.75 + uHappiness * 2.3;
+        float breathWave = sin(uTime * breathRate) * (0.015 + uHappiness * 0.008);
+        pos.y += breathWave * breathMask;
+        pos.z += breathWave * 1.15 * breathMask;
+
+        // 3. Affectionate head nod & gentle tilt around neck/head (0.39, 0.66)
+        vec2 dHead = (uv - uHeadCenter) * vec2(1.0 / 0.175, 1.0 / 0.19);
+        float headMask = exp(-0.5 * dot(dHead, dHead));
+        vec2 neckPivot = vec2(
+          (0.41 - 0.5) * ${PLANE_W.toFixed(2)},
+          (0.55 - 0.5) * ${PLANE_H.toFixed(2)}
+        );
+        float tiltAng = (uHeadTilt * 0.095 + sin(uTime * 1.35) * 0.018 * uHappiness) * headMask;
+        float ct = cos(tiltAng);
+        float st = sin(tiltAng);
+        vec2 relH = pos.xy - neckPivot;
+        pos.xy = neckPivot + vec2(relH.x * ct - relH.y * st, relH.x * st + relH.y * ct);
+        pos.y += (uHeadNod * 0.055 - uHappiness * 0.018) * headMask;
+        pos.z += (uHeadNod * 0.025) * headMask;
+
+        // 4. Playful elastic butt wiggle (u > 0.56)
+        float buttMask = smoothstep(0.48, 0.66, uv.x) * smoothstep(0.18, 0.42, uv.y);
+        pos.x += uButtWiggle * 0.042 * buttMask;
+        pos.y += abs(uButtWiggle) * 0.014 * buttMask;
+        pos.z += uButtWiggle * 0.025 * buttMask;
+
+        // 5. Global pat squash anchored at paw ground line (v = 0.14)
+        float aboveGround = max(0.0, uv.y - uGroundV);
+        pos.y += uSquash * 0.14 * aboveGround;
+        pos.x -= uSquash * 0.05 * (uv.x - 0.44) * smoothstep(0.0, 0.25, aboveGround);
+
+        // 6. Multi-point GPU spring Gaussian denting (up to 6 active slots)
+        float pressZ = 0.0;
+        vec2 pressXY = vec2(0.0);
+        for (int i = 0; i < ${MAX_PRESS_SLOTS}; i++) {
+          vec4 slot = uPressPosRadDisp[i];
+          float disp = slot.w;
+          if (abs(disp) > 0.0005) {
+            vec2 diff = (uv - slot.xy) * aspect;
+            float d2 = dot(diff, diff);
+            float sigma = max(slot.z, 0.001);
+            float inv2s2 = 1.0 / (2.0 * sigma * sigma);
+            float g = exp(-d2 * inv2s2);
+
+            // Smooth inward -Z depression at press center
+            pressZ -= disp * g * 0.26;
+
+            // Subtle soft-tissue outward bulge ring around depression
+            float rNorm2 = d2 / (sigma * sigma);
+            float ring = max(0.0, rNorm2 - 0.78) * exp(-d2 / (2.5 * sigma * sigma));
+            pressZ += disp * ring * 0.042;
+            vec2 radialDir = diff / (sqrt(d2) + 0.004);
+            pressXY += radialDir * (disp * ring * 0.016);
+          }
+        }
+        pos.z += pressZ;
+        pos.xy += pressXY;
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }
+    `;
+
+    const BODY_FRAGMENT_SHADER = /* glsl */ `
+      uniform sampler2D uBodyMap;
+      uniform sampler2D uHappyMap;
+      uniform float uHappyExpr;
+      uniform float uPantOffset;
+      uniform vec2 uMouthCenter;
+      uniform float uMouthRadius;
+
+      uniform vec4 uPressPosRadDisp[${MAX_PRESS_SLOTS}];
+      uniform vec2 uPressDir[${MAX_PRESS_SLOTS}];
+
+      varying vec2 vUv;
+
+      // Fast procedural fur strand micro-noise for organic hair parting
+      float hash21(vec2 p) {
+        p = fract(p * vec2(234.34, 435.345));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+
+      float furNoise(vec2 uv) {
+        vec2 p = uv * vec2(170.0, 210.0);
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      void main() {
+        vec2 aspect = vec2(${ASPECT_43.toFixed(6)}, 1.0);
+
+        // 1. Real-time fur parting UV displacement & contact depression mask
+        vec2 uvOffset = vec2(0.0);
+        float pressMask = 0.0;
+
+        float grainA = furNoise(vUv) - 0.5;
+        float grainB = furNoise(vUv * 1.9 + vec2(13.7, 7.1)) - 0.5;
+
+        for (int i = 0; i < ${MAX_PRESS_SLOTS}; i++) {
+          vec4 slot = uPressPosRadDisp[i];
+          float disp = slot.w;
+          if (abs(disp) > 0.001) {
+            vec2 diff = (vUv - slot.xy) * aspect;
+            float d2 = dot(diff, diff);
+            float sigma = max(slot.z, 0.001);
+            float g = exp(-d2 / (2.0 * sigma * sigma));
+
+            float posDisp = max(0.0, disp);
+            pressMask += posDisp * g * 0.92;
+
+            vec2 dir = uPressDir[i];
+            vec2 radial = diff / (sqrt(d2) + 0.015);
+            // Part individual fur tufts along stroke direction + gentle radial spread
+            vec2 strandShift = dir * (0.78 + 0.65 * grainA) + radial * (0.20 + 0.25 * grainB);
+            uvOffset -= strandShift * clamp(disp, -0.35, 1.35) * g * 0.0115;
           }
         }
 
-        // 3. Smooth neck-pivoted head tilt/nod
-        const wh = wHead[i];
-        if (wh > 0.001) {
-          const rx = x - nxP;
-          const ry = y - nyP;
-          const rz = z;
-          // Pitch (Z), Roll (X), Yaw (Y)
-          const px1 = rx * cosP - ry * sinP;
-          const py1 = rx * sinP + ry * cosP;
-          const py2 = py1 * cosR - rz * sinR;
-          const pz2 = py1 * sinR + rz * cosR;
-          const px3 = px1 * cosY + pz2 * sinY;
-          const pz3 = -px1 * sinY + pz2 * cosY;
-
-          x = x + (nxP + px3 - x) * wh;
-          y = y + (nyP + py2 - y) * wh;
-          z = z + (pz3 - z) * wh;
+        // Clamp total UV offset to prevent silhouette tearing (max ~0.013)
+        float offLen = length(uvOffset);
+        if (offLen > 0.013) {
+          uvOffset *= 0.013 / offLen;
         }
 
-        // 4. Organic butt wiggle (lateral sway + playful hip roll)
-        const wbt = wButt[i];
-        if (wbt > 0.001 && Math.abs(bw) > 0.0005) {
-          z += bw * 0.12 * wbt;
-          y += Math.abs(bw) * 0.032 * wbt;
+        // 2. Subtle happy panting micro-motion around mouth/tongue (0.37, 0.52)
+        vec2 sampleUv = clamp(vUv + uvOffset, vec2(0.001), vec2(0.999));
+        if (abs(uPantOffset) > 0.00001) {
+          vec2 mDiff = (vUv - uMouthCenter) * aspect;
+          float mSigma = uMouthRadius;
+          float pantMask = exp(-dot(mDiff, mDiff) / (2.0 * mSigma * mSigma));
+          sampleUv.y = clamp(sampleUv.y + uPantOffset * pantMask, 0.001, 0.999);
         }
 
-        // 5. Flowing multi-segment high-speed tail wag
-        const wt = wTail[i];
-        if (wt > 0.001) {
-          const tt = tailT[i];
-          const wave = Math.sin(rig.tailPhase - tt * 1.15) * wagAmp * (0.35 + tt * 0.95);
-          z += wave * 0.42 * wt;
-          y += (happiness * 0.07 + Math.abs(wave) * 0.08) * tt * wt;
-        }
+        // 3. Sample body & happy face with identical deformed/parted UV
+        vec4 bodyTex = texture2D(uBodyMap, sampleUv);
+        if (bodyTex.a < 0.01) discard;
 
-        // 6. Elastic squash-and-stretch (carpet y=0 anchored so puppy never floats or sinks)
-        x *= sqXZ;
-        z *= sqXZ;
-        y = Math.max(0.006, y * sqY);
+        vec4 happyTex = texture2D(uHappyMap, sampleUv);
 
-        posArr[i3]     = x;
-        posArr[i3 + 1] = y;
-        posArr[i3 + 2] = z;
+        // Clip happy face patch strictly inside body silhouette to avoid any outer halo
+        float silhouetteClip = smoothstep(0.08, 0.45, bodyTex.a);
+        float happyAlpha = clamp(happyTex.a * uHappyExpr * silhouetteClip, 0.0, 1.0);
+        vec3 baseColor = mix(bodyTex.rgb, happyTex.rgb, happyAlpha);
+
+        // 4. Warm brown tactile contact shadow in pressed dimple center
+        pressMask = clamp(pressMask, 0.0, 1.0);
+        vec3 pressShadow = mix(vec3(1.0), vec3(0.85, 0.815, 0.775), pressMask);
+
+        gl_FragColor = vec4(baseColor * pressShadow, bodyTex.a);
+        #include <colorspace_fragment>
       }
-
-      geometry.attributes.position.needsUpdate = true;
-      // Recompute smooth vertex normals only when denting heavily (keeps 60fps silky!)
-      if (rig.dentActive) {
-        geometry.computeVertexNormals();
-      }
-    }
+    `;
 
     // =========================================================================
-    // 9. MINIMALIST ZERO-TEXT UI (5 SWATCHES + MUTE TOGGLE)
+    // 6. MULTI-POINT SPRING PRESS POOL (6 SLOTS) & PUPPY ANIMATION STATE
     // =========================================================================
-    let currentBreedIndex = 0;
-    const swatchesEl = document.getElementById('swatches');
-    const swatchButtons = [];
+    const pressSlots = [];
+    const uPressPosRadDisp = [];
+    const uPressDir = [];
 
-    BREEDS.forEach((breed, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'swatch' + (idx === 0 ? ' active' : '');
-      btn.style.backgroundImage = `url(${createSwatchDataURL(breed)})`;
-      btn.setAttribute('aria-label', breed.id);
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        sound.unlock();
-        selectBreed(idx);
+    for (let i = 0; i < MAX_PRESS_SLOTS; i++) {
+      pressSlots.push({
+        u: -10,
+        v: -10,
+        radius: 0.075,
+        disp: 0,
+        vel: 0,
+        dirX: 0,
+        dirY: 0,
+        active: false,
+        lastUsed: 0
       });
-      swatchesEl.appendChild(btn);
-      swatchButtons.push(btn);
-    });
-
-    function selectBreed(idx) {
-      if (idx === currentBreedIndex && dogRig) return;
-      currentBreedIndex = idx;
-      swatchButtons.forEach((b, i) => b.classList.toggle('active', i === idx));
-      targetBgColor.set(BREEDS[idx].bgHex);
-      document.body.style.backgroundColor = BREEDS[idx].bgHex;
-      buildDog(idx);
-      sound.playPat(false, 0.55);
+      uPressPosRadDisp.push(new THREE.Vector4(-10, -10, 0.075, 0));
+      uPressDir.push(new THREE.Vector2(0, 0));
     }
 
+    function addPressImpulse(u, v, radius, velImpulse, immediateDisp, dirX = 0, dirY = 0) {
+      const now = performance.now();
+
+      // Reuse nearby active slot for fluid continuous stroking
+      let target = null;
+      let bestDist = 0.048;
+      for (const s of pressSlots) {
+        if (!s.active) continue;
+        const d = Math.hypot((s.u - u) * ASPECT_43, s.v - v);
+        if (d < bestDist) {
+          bestDist = d;
+          target = s;
+        }
+      }
+
+      if (!target) {
+        target = pressSlots.find((s) => !s.active);
+      }
+      if (!target) {
+        // Evict least-recently-used slot
+        target = pressSlots.reduce((oldest, s) => (s.lastUsed < oldest.lastUsed ? s : oldest), pressSlots[0]);
+        target.disp = 0;
+        target.vel = 0;
+        target.dirX = 0;
+        target.dirY = 0;
+      }
+
+      if (target.active) {
+        target.u = THREE.MathUtils.lerp(target.u, u, 0.55);
+        target.v = THREE.MathUtils.lerp(target.v, v, 0.55);
+        target.radius = THREE.MathUtils.lerp(target.radius, radius, 0.4);
+        target.dirX = THREE.MathUtils.lerp(target.dirX, dirX, 0.5);
+        target.dirY = THREE.MathUtils.lerp(target.dirY, dirY, 0.5);
+      } else {
+        target.u = u;
+        target.v = v;
+        target.radius = radius;
+        target.dirX = dirX;
+        target.dirY = dirY;
+      }
+
+      target.vel = THREE.MathUtils.clamp(target.vel + velImpulse, -10.0, 12.0);
+      target.disp = THREE.MathUtils.clamp(target.disp + immediateDisp, -0.35, 1.35);
+      target.active = true;
+      target.lastUsed = now;
+    }
+
+    const rig = {
+      ready: false,
+      squash: 0,
+      squashVel: 0,
+      buttWiggle: 0,
+      buttWiggleVel: 0,
+      headNod: 0,
+      headNodVel: 0,
+      headTilt: 0,
+      headTiltVel: 0,
+      tailPhase: 0,
+      tailBoost: 0
+    };
+
+    const parallax = {
+      targetX: 0,
+      targetY: 0,
+      curX: 0,
+      curY: 0
+    };
+
+    // =========================================================================
+    // 7. BUILD LAYERED 2.5D SCENE & HIDDEN CALIBRATION OVERLAY (D KEY)
+    // =========================================================================
+    let shadowUniforms = null;
+    let tailUniforms = null;
+    let bodyUniforms = null;
+    let debugEnabled = false;
+    let lastDebugInfo = { u: 0, v: 0, zone: '-' };
+
+    function uvToWorld(u, v, zOffset = 0.025) {
+      const x = (u - 0.5) * PLANE_W;
+      const y = (v - 0.5) * PLANE_H;
+      const d = sampleCache(depthCache, u, v);
+      return new THREE.Vector3(x, y, d * DEPTH_SCALE + zOffset);
+    }
+
+    function buildDebugOverlay() {
+      const group = new THREE.Group();
+      group.visible = false;
+      group.renderOrder = 20;
+
+      const makeLineMat = (hex, opacity = 0.72) => new THREE.LineBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // 1. Head ellipse (cyan)
+      const headPts = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const u = LANDMARKS.headCenter.x + Math.cos(a) * LANDMARKS.headRadius.x;
+        const v = LANDMARKS.headCenter.y + Math.sin(a) * LANDMARKS.headRadius.y;
+        headPts.push(uvToWorld(u, v, 0.03));
+      }
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(headPts), makeLineMat(0x52e5ff, 0.78)));
+
+      // 2. Butt region ellipse & u=0.56 boundary (warm amber)
+      const buttPts = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const u = 0.655 + Math.cos(a) * 0.095;
+        const v = 0.62 + Math.sin(a) * 0.17;
+        buttPts.push(uvToWorld(u, v, 0.03));
+      }
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(buttPts), makeLineMat(0xffb84d, 0.78)));
+
+      const buttDivider = [
+        uvToWorld(LANDMARKS.buttMinU, 0.35, 0.03),
+        uvToWorld(LANDMARKS.buttMinU, 0.85, 0.03)
+      ];
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(buttDivider), makeLineMat(0xffb84d, 0.45)));
+
+      // 3. Mouth / panting micro-motion circle (soft pink)
+      const mouthPts = [];
+      for (let i = 0; i <= 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        const u = LANDMARKS.mouthCenter.x + (Math.cos(a) * LANDMARKS.mouthRadius) / ASPECT_43;
+        const v = LANDMARKS.mouthCenter.y + Math.sin(a) * LANDMARKS.mouthRadius;
+        mouthPts.push(uvToWorld(u, v, 0.035));
+      }
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mouthPts), makeLineMat(0xff7aa2, 0.75)));
+
+      // 4. Tail pivot red dot + axis to tip
+      const pivotPos = uvToWorld(LANDMARKS.tailPivot.x, LANDMARKS.tailPivot.y, 0.04);
+      const tipPos = uvToWorld(LANDMARKS.tailTip.x, LANDMARKS.tailTip.y, 0.04);
+      const pivotDot = new THREE.Mesh(
+        new THREE.CircleGeometry(0.038, 20),
+        new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false })
+      );
+      pivotDot.position.copy(pivotPos);
+      pivotDot.renderOrder = 22;
+      group.add(pivotDot);
+
+      group.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([pivotPos, tipPos]),
+        makeLineMat(0xff3b30, 0.72)
+      ));
+
+      scene.add(group);
+      return group;
+    }
+
+    async function initSceneAssets() {
+      try {
+        const [rugImg, bodyImg, tailImg, happyImg, depthImg] = await Promise.all([
+          loadImage(`${ASSET_BASE}rug_bg.webp`),
+          loadImage(`${ASSET_BASE}golden_body.webp`),
+          loadImage(`${ASSET_BASE}golden_tail.webp`),
+          loadImage(`${ASSET_BASE}golden_face_happy.webp`),
+          loadImage(`${ASSET_BASE}golden_depth.png`)
+        ]);
+
+        const bodyCanvas = prepareCutoutCanvas(bodyImg, { featherBand: 6, softTailRoot: false, featherPx: 2.0 });
+        const tailCanvas = prepareCutoutCanvas(tailImg, { featherBand: 24, softTailRoot: true, featherPx: 1.5 });
+
+        // Build 320x240 hit-test alpha caches & depth cache
+        bodyAlphaCache = buildAlphaCache(bodyCanvas);
+        tailAlphaCache = buildAlphaCache(tailCanvas);
+        depthCache = buildDepthCache(depthImg);
+
+        const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        const makeColorTex = (source) => {
+          const tex = new THREE.Texture(source);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.wrapS = THREE.ClampToEdgeWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.anisotropy = maxAniso;
+          tex.needsUpdate = true;
+          return tex;
+        };
+
+        const rugTex = makeColorTex(rugImg);
+        const bodyTex = makeColorTex(bodyCanvas);
+        const tailTex = makeColorTex(tailCanvas);
+        const happyTex = makeColorTex(happyImg);
+
+        const depthTex = new THREE.Texture(depthImg);
+        depthTex.colorSpace = THREE.NoColorSpace;
+        depthTex.wrapS = THREE.ClampToEdgeWrapping;
+        depthTex.wrapT = THREE.ClampToEdgeWrapping;
+        depthTex.minFilter = THREE.LinearFilter;
+        depthTex.magFilter = THREE.LinearFilter;
+        depthTex.generateMipmaps = false;
+        depthTex.needsUpdate = true;
+
+        // Layer 1A: Woven carpet background (z = -0.05, >= 1.06x scale)
+        rugMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(PLANE_W, PLANE_H),
+          new THREE.MeshBasicMaterial({ map: rugTex, depthWrite: false })
+        );
+        rugMesh.position.set(0, 0, -0.05);
+        rugMesh.scale.set(1.06, 1.06, 1);
+        rugMesh.renderOrder = 0;
+        scene.add(rugMesh);
+
+        // Layer 1B: Contour-matched soft dynamic contact shadow between rug and puppy
+        const shadowTex = createContactShadowTexture(bodyCanvas);
+        shadowUniforms = {
+          uShadowMap:  { value: shadowTex },
+          uDepthMap:   { value: depthTex },
+          uDepthScale: { value: DEPTH_SCALE },
+          uSquash:     { value: 0 },
+          uGroundV:    { value: LANDMARKS.groundV },
+          uOpacity:    { value: 0.88 }
+        };
+        shadowMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(PLANE_W, PLANE_H, 64, 48),
+          new THREE.ShaderMaterial({
+            uniforms: shadowUniforms,
+            vertexShader: SHADOW_VERTEX_SHADER,
+            fragmentShader: SHADOW_FRAGMENT_SHADER,
+            transparent: true,
+            depthWrite: false
+          })
+        );
+        shadowMesh.position.set(0, 0, 0.0);
+        shadowMesh.renderOrder = 1;
+        scene.add(shadowMesh);
+
+        // Layer 2: Independent animated tail (z = -0.015)
+        tailUniforms = {
+          uTailMap:    { value: tailTex },
+          uDepthMap:   { value: depthTex },
+          uDepthScale: { value: DEPTH_SCALE },
+          uTailPivot:  { value: LANDMARKS.tailPivot.clone() },
+          uTailTip:    { value: LANDMARKS.tailTip.clone() },
+          uTailPhase:  { value: 0 },
+          uWagAmp:     { value: 0.06 },
+          uSquash:     { value: 0 },
+          uButtWiggle: { value: 0 },
+          uGroundV:    { value: LANDMARKS.groundV }
+        };
+
+        tailMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(PLANE_W, PLANE_H, 64, 48),
+          new THREE.ShaderMaterial({
+            uniforms: tailUniforms,
+            vertexShader: TAIL_VERTEX_SHADER,
+            fragmentShader: TAIL_FRAGMENT_SHADER,
+            transparent: true,
+            depthWrite: false
+          })
+        );
+        tailMesh.position.set(0, 0, -0.015);
+        tailMesh.renderOrder = 2;
+        scene.add(tailMesh);
+
+        // Layer 3: Puppy body + depth relief + 6-point spring press + fur parting + happy face blend
+        bodyUniforms = {
+          uBodyMap:         { value: bodyTex },
+          uHappyMap:        { value: happyTex },
+          uDepthMap:        { value: depthTex },
+          uDepthScale:      { value: DEPTH_SCALE },
+          uTime:            { value: 0 },
+          uHappiness:       { value: 0 },
+          uHappyExpr:       { value: 0 },
+          uPantOffset:      { value: 0 },
+          uSquash:          { value: 0 },
+          uButtWiggle:      { value: 0 },
+          uHeadNod:         { value: 0 },
+          uHeadTilt:        { value: 0 },
+          uTorsoCenter:     { value: LANDMARKS.torsoCenter.clone() },
+          uHeadCenter:      { value: LANDMARKS.headCenter.clone() },
+          uMouthCenter:     { value: LANDMARKS.mouthCenter.clone() },
+          uMouthRadius:     { value: LANDMARKS.mouthRadius },
+          uGroundV:         { value: LANDMARKS.groundV },
+          uPressPosRadDisp: { value: uPressPosRadDisp },
+          uPressDir:        { value: uPressDir }
+        };
+
+        bodyMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(PLANE_W, PLANE_H, 180, 135),
+          new THREE.ShaderMaterial({
+            uniforms: bodyUniforms,
+            vertexShader: BODY_VERTEX_SHADER,
+            fragmentShader: BODY_FRAGMENT_SHADER,
+            transparent: true,
+            depthWrite: false
+          })
+        );
+        bodyMesh.position.set(0, 0, 0.0);
+        bodyMesh.renderOrder = 3;
+        scene.add(bodyMesh);
+
+        debugGroup = buildDebugOverlay();
+        updateViewportFit();
+        rig.ready = true;
+      } catch (err) {
+        console.error('Asset initialization error:', err);
+        if (window.location.protocol === 'file:' || err.message === 'CORS_TAINTED') {
+          fileNoticeEl.style.display = 'block';
+        } else {
+          fileNoticeEl.textContent = '贴图加载失败，请确认 ./assets/golden/ 资源目录完整后刷新重试。';
+          fileNoticeEl.style.display = 'block';
+        }
+      }
+    }
+
+    initSceneAssets();
+
+    // =========================================================================
+    // 8. MUTE BUTTON & CALIBRATION TOGGLE (D KEY)
+    // =========================================================================
     const muteBtn = document.getElementById('mute-btn');
     const iconOn = document.getElementById('icon-sound-on');
     const iconOff = document.getElementById('icon-sound-off');
@@ -2099,21 +1624,26 @@
       iconOff.style.display = nextMuted ? 'block' : 'none';
     });
 
-    // Build initial Golden Retriever puppy
-    buildDog(0);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'd' || e.key === 'D') {
+        debugEnabled = !debugEnabled;
+        if (debugGroup) debugGroup.visible = debugEnabled;
+        debugHudEl.style.display = debugEnabled ? 'block' : 'none';
+      }
+    });
 
     // =========================================================================
-    // 10. INTERACTION & GESTURE SYSTEM (MOUSE + TOUCH POINTER EVENTS)
+    // 9. PIXEL-ACCURATE ALPHA HIT TEST, ZONE CLASSIFICATION & GESTURES
     // =========================================================================
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
-    const tmpLocalPt = new THREE.Vector3();
-    const tmpLocalNormal = new THREE.Vector3();
+    const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    const tmpIntersect = new THREE.Vector3();
 
     let happiness = 0.0;
     let idleTimer = 0.0;
     let gruntCooldown = 1.6;
-    let pantPhase = 0;
+    let pantPhase = 0.0;
 
     const pointerState = {
       down: false,
@@ -2130,25 +1660,52 @@
       lastPatTime: 0
     };
 
-    function raycastPointer(clientX, clientY) {
+    function raycastPuppy(clientX, clientY) {
+      if (!rig.ready || !bodyAlphaCache || !tailAlphaCache) return null;
+
       const rect = canvas.getBoundingClientRect();
       pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNDC, camera);
-      const hits = raycaster.intersectObjects(interactableMeshes, false);
-      return hits.length > 0 ? hits[0] : null;
-    }
 
-    function classifyZone(hit) {
-      if (!hit || !dogRig) return null;
-      if (hit.object.userData.zone === 'tail') return 'tail';
-      tmpLocalPt.copy(hit.point);
-      dogRig.bodyMesh.worldToLocal(tmpLocalPt);
-      const lm = dogRig.landmarks;
-      if (tmpLocalPt.x > lm.tailRootX - 0.02) return 'tail';
-      if (tmpLocalPt.x > 0.22 * lm.stretch) return 'butt';
-      if (tmpLocalPt.x < lm.neckPivotX + 0.05 && tmpLocalPt.y > 0.24) return 'head';
-      return 'back';
+      // Iterative depth-compensated plane intersection so hits align with 2.5D relief
+      let zGuess = 0.24;
+      let u = 0.5;
+      let v = 0.5;
+      for (let iter = 0; iter < 3; iter++) {
+        hitPlane.constant = -zGuess;
+        if (!raycaster.ray.intersectPlane(hitPlane, tmpIntersect)) return null;
+        u = tmpIntersect.x / PLANE_W + 0.5;
+        v = tmpIntersect.y / PLANE_H + 0.5;
+        if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+        zGuess = sampleCache(depthCache, u, v) * DEPTH_SCALE;
+      }
+
+      const bodyA = sampleCache(bodyAlphaCache, u, v);
+      const tailA = sampleCache(tailAlphaCache, u, v);
+
+      // Click on empty carpet: ignore
+      if (bodyA < ALPHA_HIT_THRESHOLD && tailA < ALPHA_HIT_THRESHOLD) {
+        lastDebugInfo = { u, v, zone: 'carpet' };
+        return null;
+      }
+
+      // Classify anatomical zone (WebGL UV origin bottom-left)
+      let zone = 'back';
+      if (tailA > ALPHA_HIT_THRESHOLD && (u > LANDMARKS.tailMinU || bodyA < ALPHA_HIT_THRESHOLD)) {
+        zone = 'tail';
+      } else {
+        const dx = (u - LANDMARKS.headCenter.x) / LANDMARKS.headRadius.x;
+        const dy = (v - LANDMARKS.headCenter.y) / LANDMARKS.headRadius.y;
+        if (dx * dx + dy * dy <= 1.0) {
+          zone = 'head';
+        } else if (u > LANDMARKS.buttMinU) {
+          zone = 'butt';
+        }
+      }
+
+      lastDebugInfo = { u, v, zone };
+      return { u, v, zone, bodyA, tailA };
     }
 
     function addHappiness(amount) {
@@ -2156,33 +1713,48 @@
       idleTimer = 0.0;
     }
 
-    function triggerStroke(hit, moveSpeed) {
-      if (!dogRig || !hit) return;
-      const zone = classifyZone(hit);
+    function setTouchGlow(active, clientX, clientY) {
+      if (active) {
+        touchGlowEl.style.left = `${clientX}px`;
+        touchGlowEl.style.top = `${clientY}px`;
+        touchGlowEl.classList.add('active');
+      } else {
+        touchGlowEl.classList.remove('active');
+      }
+    }
+
+    function updateParallaxTarget(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
+      const ny = -(((clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1);
+      parallax.targetX = THREE.MathUtils.clamp(nx * 0.10, -0.10, 0.10);
+      parallax.targetY = THREE.MathUtils.clamp(ny * 0.085, -0.10, 0.10);
+    }
+
+    function triggerStroke(hit, dxPx, dyPx, moveSpeed) {
+      if (!rig.ready || !hit) return;
+      const { u, v, zone } = hit;
 
       if (zone === 'tail') {
-        dogRig.tailBoost = Math.min(1.35, dogRig.tailBoost + 0.45);
+        rig.tailBoost = Math.min(1.35, rig.tailBoost + 0.45);
         addHappiness(0.018);
         return;
       }
 
-      if (hit.object === dogRig.bodyMesh) {
-        tmpLocalPt.copy(hit.point);
-        dogRig.bodyMesh.worldToLocal(tmpLocalPt);
-        if (hit.face) tmpLocalNormal.copy(hit.face.normal).normalize();
-        else tmpLocalNormal.set(0, 1, 0);
-        const radius = zone === 'head' ? 0.36 : 0.48;
-        const strength = THREE.MathUtils.clamp(0.42 + moveSpeed * 0.012, 0.42, 0.90);
-        applyOrganicDent(dogRig, tmpLocalPt, tmpLocalNormal, radius, strength);
-      }
+      // Normalized stroke direction in WebGL UV space (Y up)
+      const invLen = 1.0 / Math.max(moveSpeed, 0.001);
+      const dirX = dxPx * invLen;
+      const dirY = -dyPx * invLen;
 
-      dogRig.earVelL += (Math.random() - 0.5) * 2.4;
-      dogRig.earVelR += (Math.random() - 0.5) * 2.4;
+      const radius = zone === 'head' ? 0.068 : 0.088;
+      const strength = THREE.MathUtils.clamp(0.45 + moveSpeed * 0.015, 0.45, 0.96);
+      addPressImpulse(u, v, radius, strength * 3.8, strength * 0.16, dirX, dirY);
+
       if (zone === 'head') {
-        dogRig.headNodVel -= 0.45;
-        dogRig.headTiltVel += (Math.random() - 0.5) * 0.45;
+        rig.headNodVel -= 0.48;
+        rig.headTiltVel += THREE.MathUtils.clamp(dirX * 0.65, -0.55, 0.55);
       } else if (zone === 'butt') {
-        dogRig.buttWiggleVel += (Math.random() > 0.5 ? 1 : -1) * 0.95;
+        rig.buttWiggleVel += (dirX >= 0 ? 1 : -1) * 0.95;
       }
 
       const speedNorm = THREE.MathUtils.clamp(moveSpeed / 26, 0.1, 1.0);
@@ -2191,8 +1763,8 @@
     }
 
     function triggerPat(hit) {
-      if (!dogRig || !hit) return;
-      const zone = classifyZone(hit);
+      if (!rig.ready || !hit) return;
+      const { u, v, zone } = hit;
       const now = performance.now();
 
       if (now - pointerState.lastPatTime < 420) {
@@ -2204,36 +1776,28 @@
       const combo = 1.0 + (pointerState.rapidPatCount - 1) * 0.14;
 
       if (zone === 'tail') {
-        dogRig.tailBoost = 1.45;
+        rig.tailBoost = 1.45;
         sound.playPat(false, 0.6);
         addHappiness(0.08);
         return;
       }
 
-      if (hit.object === dogRig.bodyMesh) {
-        tmpLocalPt.copy(hit.point);
-        dogRig.bodyMesh.worldToLocal(tmpLocalPt);
-        if (hit.face) tmpLocalNormal.copy(hit.face.normal).normalize();
-        else tmpLocalNormal.set(0, 1, 0);
-        applyOrganicDent(dogRig, tmpLocalPt, tmpLocalNormal, zone === 'head' ? 0.40 : 0.56, 1.4 * combo);
-      }
+      const radius = zone === 'head' ? 0.075 : 0.105;
+      addPressImpulse(u, v, radius, 8.2 * combo, 0.34 * Math.min(1.3, combo), 0, -0.35);
 
       if (zone === 'butt' || zone === 'back') {
         const isButt = zone === 'butt';
-        dogRig.squashVel -= (isButt ? 3.8 : 3.1) * combo;
+        rig.squashVel -= (isButt ? 3.8 : 3.1) * combo;
         const dir = (pointerState.rapidPatCount % 2 === 0 ? 1 : -1);
-        dogRig.buttWiggleVel += dir * (isButt ? 7.6 : 4.8) * combo;
-        dogRig.tailBoost = Math.min(1.4, dogRig.tailBoost + (isButt ? 0.85 : 0.55));
-        dogRig.earVelL += 4.6 * combo;
-        dogRig.earVelR -= 4.6 * combo;
-        dogRig.headNodVel += 1.1;
+        rig.buttWiggleVel += dir * (isButt ? 7.6 : 4.8) * combo;
+        rig.tailBoost = Math.min(1.4, rig.tailBoost + (isButt ? 0.85 : 0.55));
+        rig.headNodVel += 1.05;
         sound.playPat(isButt, Math.min(1.45, combo));
         addHappiness(isButt ? 0.12 : 0.10);
       } else if (zone === 'head') {
-        dogRig.squashVel -= 1.6 * combo;
-        dogRig.headNodVel -= 3.4 * combo;
-        dogRig.earVelL += 5.2 * combo;
-        dogRig.earVelR -= 5.2 * combo;
+        rig.squashVel -= 1.6 * combo;
+        rig.headNodVel -= 3.4 * combo;
+        rig.headTiltVel += (pointerState.rapidPatCount % 2 === 0 ? 1 : -1) * 2.2 * combo;
         sound.playPat(false, 0.85 * combo);
         addHappiness(0.09);
       }
@@ -2241,6 +1805,8 @@
 
     canvas.addEventListener('pointerdown', (e) => {
       sound.unlock();
+      updateParallaxTarget(e.clientX, e.clientY);
+
       pointerState.down = true;
       pointerState.pointerId = e.pointerId;
       pointerState.startX = e.clientX;
@@ -2250,18 +1816,25 @@
       pointerState.totalDist = 0;
       pointerState.downTime = performance.now();
       pointerState.isStroking = false;
-      pointerState.downHit = raycastPointer(e.clientX, e.clientY);
+      pointerState.downHit = raycastPuppy(e.clientX, e.clientY);
 
       if (pointerState.downHit) {
         canvas.classList.add('petting');
-        if (classifyZone(pointerState.downHit) === 'tail') {
-          dogRig.tailBoost = 1.4;
+        setTouchGlow(true, e.clientX, e.clientY);
+        if (pointerState.downHit.zone === 'tail') {
+          rig.tailBoost = 1.4;
           addHappiness(0.05);
+        } else {
+          // Immediate gentle plush press feedback under fingertip
+          const r = pointerState.downHit.zone === 'head' ? 0.068 : 0.086;
+          addPressImpulse(pointerState.downHit.u, pointerState.downHit.v, r, 3.2, 0.14, 0, -0.2);
         }
       }
     });
 
     canvas.addEventListener('pointermove', (e) => {
+      updateParallaxTarget(e.clientX, e.clientY);
+
       const dx = e.clientX - pointerState.lastX;
       const dy = e.clientY - pointerState.lastY;
       const stepDist = Math.hypot(dx, dy);
@@ -2273,16 +1846,25 @@
 
         if (pointerState.totalDist >= 8) {
           pointerState.isStroking = true;
-          const hit = raycastPointer(e.clientX, e.clientY);
-          if (hit) triggerStroke(hit, stepDist);
-          else sound.updateStroke(0);
+          const hit = raycastPuppy(e.clientX, e.clientY);
+          if (hit) {
+            setTouchGlow(true, e.clientX, e.clientY);
+            triggerStroke(hit, dx, dy, stepDist);
+          } else {
+            setTouchGlow(false, e.clientX, e.clientY);
+            sound.updateStroke(0);
+          }
+        } else if (pointerState.downHit) {
+          setTouchGlow(true, e.clientX, e.clientY);
         }
       } else {
-        const hit = raycastPointer(e.clientX, e.clientY);
-        if (hit && classifyZone(hit) === 'tail' && stepDist > 1.2) {
-          dogRig.tailBoost = Math.min(1.4, dogRig.tailBoost + 0.35);
+        const hit = raycastPuppy(e.clientX, e.clientY);
+        if (hit && hit.zone === 'tail' && stepDist > 1.2) {
+          rig.tailBoost = Math.min(1.4, rig.tailBoost + 0.35);
           addHappiness(0.012);
         }
+        pointerState.lastX = e.clientX;
+        pointerState.lastY = e.clientY;
       }
     });
 
@@ -2297,18 +1879,30 @@
       pointerState.isStroking = false;
       pointerState.downHit = null;
       canvas.classList.remove('petting');
+      setTouchGlow(false, e.clientX, e.clientY);
       sound.updateStroke(0);
     }
 
     canvas.addEventListener('pointerup', handlePointerRelease);
     canvas.addEventListener('pointercancel', handlePointerRelease);
+    canvas.addEventListener('pointerleave', () => {
+      if (!pointerState.down) {
+        parallax.targetX = 0;
+        parallax.targetY = 0;
+      }
+    });
     window.addEventListener('blur', () => {
       pointerState.down = false;
+      pointerState.pointerId = null;
+      pointerState.isStroking = false;
+      pointerState.downHit = null;
+      canvas.classList.remove('petting');
+      setTouchGlow(false, 0, 0);
       sound.updateStroke(0);
     });
 
     // =========================================================================
-    // 11. ANIMATION LOOP (PHYSICS, VELVET SKINNING, NATURAL EMOTIONS)
+    // 10. ANIMATION LOOP (PARALLAX, SPRINGS, FUR PARTING, EMOTION & AUDIO SYNC)
     // =========================================================================
     const clock = new THREE.Clock();
 
@@ -2317,17 +1911,22 @@
       const dt = Math.min(clock.getDelta(), 0.045);
       const elapsed = clock.elapsedTime;
 
-      currentBgColor.lerp(targetBgColor, Math.min(1, dt * 5.0));
+      // Damped micro-parallax (±0.10 max) + subtle idle breathing camera drift
+      const pLerp = Math.min(1, dt * 5.2);
+      parallax.curX = THREE.MathUtils.lerp(parallax.curX, parallax.targetX, pLerp);
+      parallax.curY = THREE.MathUtils.lerp(parallax.curY, parallax.targetY, pLerp);
 
-      // Gentle camera breathing sway (fixed cozy 3/4 view)
+      const swayX = Math.sin(elapsed * 0.44) * 0.014;
+      const swayY = Math.cos(elapsed * 0.58) * 0.010;
+
       camera.position.set(
-        baseCamPos.x + Math.sin(elapsed * 0.42) * 0.04,
-        baseCamPos.y + Math.cos(elapsed * 0.55) * 0.025,
+        baseCamPos.x + parallax.curX + swayX,
+        baseCamPos.y + parallax.curY + swayY,
         baseCamPos.z
       );
       camera.lookAt(camTarget);
 
-      if (!dogRig) {
+      if (!rig.ready) {
         renderer.render(scene, camera);
         return;
       }
@@ -2338,6 +1937,7 @@
         happiness = Math.max(0, happiness - dt * 0.088);
       }
 
+      // Contentment grunt when happiness > 0.45
       if (happiness > 0.45) {
         gruntCooldown -= dt;
         if (gruntCooldown <= 0) {
@@ -2348,91 +1948,97 @@
         gruntCooldown = Math.min(gruntCooldown, 1.2);
       }
 
-      // Spring dynamics
-      dogRig.popVel += ((1.0 - dogRig.popScale) * 140 - dogRig.popVel * 13) * dt;
-      dogRig.popScale += dogRig.popVel * dt;
+      // Second-order spring dynamics for global living motion
+      rig.squashVel += (-rig.squash * 150 - rig.squashVel * 10.5) * dt;
+      rig.squash += rig.squashVel * dt;
 
-      dogRig.squashVel += (-dogRig.squash * 150 - dogRig.squashVel * 10.5) * dt;
-      dogRig.squash += dogRig.squashVel * dt;
+      rig.buttWiggleVel += (-rig.buttWiggle * 110 - rig.buttWiggleVel * 7.0) * dt;
+      rig.buttWiggle += rig.buttWiggleVel * dt;
 
-      dogRig.buttWiggleVel += (-dogRig.buttWiggle * 110 - dogRig.buttWiggleVel * 7.0) * dt;
-      dogRig.buttWiggle += dogRig.buttWiggleVel * dt;
+      rig.headNodVel += (-rig.headNod * 95 - rig.headNodVel * 10.0) * dt;
+      rig.headNod += rig.headNodVel * dt;
 
-      dogRig.headNodVel += (-dogRig.headNod * 95 - dogRig.headNodVel * 10) * dt;
-      dogRig.headNod += dogRig.headNodVel * dt;
+      rig.headTiltVel += (-rig.headTilt * 80 - rig.headTiltVel * 9.0) * dt;
+      rig.headTilt += rig.headTiltVel * dt;
 
-      dogRig.headTiltVel += (-dogRig.headTilt * 80 - dogRig.headTiltVel * 9) * dt;
-      dogRig.headTilt += dogRig.headTiltVel * dt;
+      rig.tailBoost = Math.max(0, rig.tailBoost - dt * 1.15);
 
-      dogRig.earVelL += (-dogRig.earWobbleL * 110 - dogRig.earVelL * 7.8) * dt;
-      dogRig.earWobbleL += dogRig.earVelL * dt;
+      // Tail wag frequency & amplitude driven by happiness + tailBoost
+      const wagFreq = 2.2 + happiness * 11.0 + rig.tailBoost * 15.0;
+      const wagAmp  = 0.055 + happiness * 0.22 + rig.tailBoost * 0.22;
+      rig.tailPhase += dt * wagFreq;
 
-      dogRig.earVelR += (-dogRig.earWobbleR * 110 - dogRig.earVelR * 7.8) * dt;
-      dogRig.earWobbleR += dogRig.earVelR * dt;
+      // Update 6 GPU multi-point damped spring press slots (soft overshoot rebound)
+      const pressStiff = 155.0;
+      const pressDamp = 11.2;
+      let activePressCount = 0;
 
-      dogRig.tailBoost = Math.max(0, dogRig.tailBoost - dt * 1.15);
+      for (let i = 0; i < MAX_PRESS_SLOTS; i++) {
+        const s = pressSlots[i];
+        if (s.active) {
+          s.vel += (-pressStiff * s.disp - pressDamp * s.vel) * dt;
+          s.disp += s.vel * dt;
+          s.dirX *= Math.max(0, 1 - dt * 4.5);
+          s.dirY *= Math.max(0, 1 - dt * 4.5);
 
-      // Update continuous single organic mesh + all 3 velvet fur shells in lockstep!
-      updateOrganicSkinning(dogRig, dt, elapsed, happiness);
-      dogRig.root.scale.setScalar(dogRig.preset.scale * dogRig.popScale);
-
-      // Update shader blush uniform
-      const blushVal = THREE.MathUtils.smoothstep(happiness, 0.28, 0.85);
-      for (const m of dogRig.furMaterials) {
-        if (m.userData.uniforms) m.userData.uniforms.uBlush.value = blushVal;
+          if (Math.abs(s.disp) < 0.0012 && Math.abs(s.vel) < 0.008) {
+            s.disp = 0;
+            s.vel = 0;
+            s.dirX = 0;
+            s.dirY = 0;
+            s.active = false;
+          } else {
+            activePressCount++;
+          }
+        }
+        uPressPosRadDisp[i].set(s.u, s.v, s.radius, s.disp);
+        uPressDir[i].set(s.dirX, s.dirY);
       }
 
-      // Natural blinking & blissful closed-eye transition
-      dogRig.blinkTimer -= dt;
-      if (dogRig.blinkTimer <= 0) {
-        dogRig.blinkTimer = 2.8 + Math.random() * 2.8;
-      }
-      const isBlinking = dogRig.blinkTimer < 0.16;
-      dogRig.blinkAmount = THREE.MathUtils.lerp(dogRig.blinkAmount, isBlinking ? 1.0 : 0.0, Math.min(1, dt * 24));
-
-      const happyClose = THREE.MathUtils.smoothstep(happiness, 0.25, 0.65);
-      const slitOpen = Math.max(0.02, (1.0 - dogRig.blinkAmount * 0.95) * (1.0 - happyClose));
-
-      dogRig.eyeSlits.forEach((s) => {
-        s.scale.set(1, slitOpen, 1);
-        s.visible = happyClose < 0.82;
-      });
-      dogRig.relaxedEyelids.forEach((l) => {
-        l.visible = happyClose < 0.55;
-      });
-      dogRig.happyCreases.forEach((h) => {
-        const sc = Math.max(0.001, happyClose);
-        h.scale.set(sc, sc, sc);
-        h.visible = happyClose > 0.15;
-      });
-
-      // Soft pink tongue panting
-      const tongueOut = THREE.MathUtils.smoothstep(happiness, 0.38, 0.78);
-      if (tongueOut > 0.02) {
+      // Happy expression blend & synced panting micro-motion (happiness > 0.65)
+      const happyExpr = THREE.MathUtils.smoothstep(happiness, 0.22, 0.68);
+      let pantOffset = 0.0;
+      if (happiness > 0.65) {
+        const pantStrength = THREE.MathUtils.smoothstep(happiness, 0.65, 0.92);
         const prevSin = Math.sin(pantPhase);
         pantPhase += dt * (11.5 + happiness * 5.0);
         const curSin = Math.sin(pantPhase);
-        if (happiness > 0.75 && prevSin <= 0 && curSin > 0) {
+        if (prevSin <= 0 && curSin > 0) {
           sound.playPant();
         }
-        dogRig.tonguePivot.visible = true;
-        dogRig.tonguePivot.scale.set(
-          0.35 + tongueOut * 0.65,
-          0.42 + tongueOut * 0.58,
-          0.42 + tongueOut * 0.58
-        );
-        dogRig.tonguePivot.rotation.z = curSin * 0.16 * tongueOut;
-      } else {
-        dogRig.tonguePivot.visible = false;
+        pantOffset = curSin * 0.0055 * (0.45 + 0.55 * pantStrength);
       }
 
-      // Sync grounded contact shadow
-      const sxz = Math.max(0.86, 1.0 - dogRig.squash * 0.18);
-      contactShadow.scale.set(
-        dogRig.preset.scale * dogRig.popScale * sxz,
-        dogRig.preset.scale * dogRig.popScale * sxz,
-        1
-      );
+      // Sync Layer 1B dynamic contour contact shadow with squash
+      if (shadowUniforms) {
+        const pressAmount = Math.max(0, -rig.squash);
+        shadowUniforms.uSquash.value = rig.squash;
+        shadowUniforms.uOpacity.value = THREE.MathUtils.clamp(0.88 + pressAmount * 0.28, 0.78, 1.15);
+      }
+
+      // Sync Layer 2 Tail uniforms
+      tailUniforms.uTailPhase.value = rig.tailPhase;
+      tailUniforms.uWagAmp.value = wagAmp;
+      tailUniforms.uSquash.value = rig.squash;
+      tailUniforms.uButtWiggle.value = rig.buttWiggle;
+
+      // Sync Layer 3 Body uniforms
+      bodyUniforms.uTime.value = elapsed;
+      bodyUniforms.uHappiness.value = happiness;
+      bodyUniforms.uHappyExpr.value = happyExpr;
+      bodyUniforms.uPantOffset.value = pantOffset;
+      bodyUniforms.uSquash.value = rig.squash;
+      bodyUniforms.uButtWiggle.value = rig.buttWiggle;
+      bodyUniforms.uHeadNod.value = rig.headNod;
+      bodyUniforms.uHeadTilt.value = rig.headTilt;
+
+      if (debugEnabled) {
+        debugHudEl.textContent =
+          `[CALIBRATION: D]\n` +
+          `UV: (${lastDebugInfo.u.toFixed(3)}, ${lastDebugInfo.v.toFixed(3)})  zone: ${lastDebugInfo.zone}\n` +
+          `happiness: ${happiness.toFixed(2)}  happyExpr: ${happyExpr.toFixed(2)}\n` +
+          `pressSlots: ${activePressCount}/${MAX_PRESS_SLOTS}  tailBoost: ${rig.tailBoost.toFixed(2)}`;
+      }
 
       renderer.render(scene, camera);
     }
